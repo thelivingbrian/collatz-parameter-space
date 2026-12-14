@@ -26,3 +26,7 @@ For k = 2, odd a, even b, and an odd start n, the odd residue is invariant. If a
 For a fixed parameter instance and a statement specified in advance, compare whether a proof method produces a Lean-checked certificate within a fixed budget. Start with direct growth and residue invariance, then add modular transition graphs and bounded-step descent certificates. Keep direct simulation separate from formal certificates. Record timeouts separately from counterexamples.
 
 See [the benchmark protocol](docs/benchmark.md) for how to record and interpret runs.
+
+## Interactive atlas
+
+Download or check out [`docs/atlas.html`](docs/atlas.html) and open it in a browser. Select a modulus to explore its `(a, b)` slice, then select a cell to inspect the checked result or imported attempts. It works offline and does not send run data anywhere. See the [run-log format](docs/benchmark.md#atlas-run-logs) to load results.

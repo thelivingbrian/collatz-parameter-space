@@ -48,4 +48,20 @@ theorem odd_orbit_diverges (a b n : Nat)
   have h := (odd_orbit_growth a b n t ha hb hn hg).2
   omega
 
+/-- The degenerate odd branch is the identity at modulus two. -/
+theorem odd_orbit_identity (n t : Nat) (hn : n % 2 = 1) :
+    orbit 1 0 2 n t = n := by
+  induction t with
+  | zero => rfl
+  | succ t ih => simp [orbit, ih, step, hn]
+
+/-- Starting from one is a counterexample to divergence for (1, 0, 2). -/
+theorem identity_start_one_not_divergent :
+    ¬ (∀ bound : Nat, ∃ start : Nat, ∀ t : Nat, start ≤ t → bound ≤ orbit 1 0 2 1 t) := by
+  intro h
+  obtain ⟨start, hstart⟩ := h 2
+  have hbound := hstart start (Nat.le_refl start)
+  rw [odd_orbit_identity 1 start (by decide)] at hbound
+  omega
+
 end CollatzParameterSpace
