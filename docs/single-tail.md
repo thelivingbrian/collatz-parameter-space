@@ -67,6 +67,8 @@ Choose x on each cycle and on the given escaping orbit, in each case at a visit 
 
 Let m be the largest divisor of b coprime to ak, with b > 0. The value gcd(n,m) is invariant. Multiplication by a and division by k are invertible modulo m, and b vanishes there. Each divisor of m occurs as gcd(n,m) for some positive n. Consequently c+e is at least the number of divisors of m. For a (1,1) candidate, m must be 1 or a prime. In the prime case, the multiples and nonmultiples of m must be the two basins in some order. This could coexist with the low-digit interleaving above because m is coprime to k.
 
+[InvariantDivisor.lean](../CollatzParameterSpace/InvariantDivisor.lean) checks the prime case and sharpens it. Suppose d > 1 divides b and is coprime to a and k. Multiplying by d maps orbits of (a, b/d, k) onto orbits of the multiples of d, and preserves cycles, escape and meeting (`orbit_scale`, `meets_scale_iff`). Divisibility by d is invariant (`dvd_of_meets`), so 1 and d lie in different components. `one_one_split` proves that if (a,b,k) has the exact pair (1,1), then (a, b/d, k) has the exact pair (1,0) or (0,1). For example, (7,3,2) can be (1,1) only if (7,1,2) is (1,0) or (0,1). Its cycle 3 → 24 → 12 → 6 → 3 lies among the multiples of 3, and no start coprime to 3 reaches it.
+
 ## Applying the necessary conditions
 
 Run `python3 docs/build_atlas.py` and then `python3 docs/single_tail_filter.py`. The second script reads the local registry and leaves all Atlas labels unchanged. A conjecture never removes a candidate. A proved coordinate different from 1 suffices for exclusion.

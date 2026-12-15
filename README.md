@@ -37,6 +37,7 @@ The repository pins Lean in `lean-toolchain` and uses no external Lake packages.
 - `(2,1,3)` and `(3,1,4)`: Lean verifies the exact pair (1,∞) in both cases.
 - `(3,1,k)` for every k > 2: infinitely many escaping tails. At k = 2, Lean proves the equivalence between the classical conjecture and the exact pair (1,0). The conjecture remains open.
 - `(2,4,2)`: Lean checks that every positive odd orbit escapes. Lean verifies the exact pair (0,1), including coverage of every positive start.
+- Invariant divisors: if d > 1 divides b and is coprime to a and k, the multiples of d form a copy of `(a, b/d, k)` that no other start meets. A `(1,1)` example of this kind forces `(a, b/d, k)` to be exactly `(1,0)` or `(0,1)`. For `(7,3,2)`, the cycle through 3 lies in the copy of `(7,1,2)`.
 - `(2,-2,2)`: the separate signed-offset example has strict two-step descent. It is outside the atlas grid.
 
 See the [residue proof, grid counts and written extensions](docs/residue-escape.md) and the [worked examples and definitions](docs/behavior.md). The classical cycle through 1 answers a cycle-existence question, not the classical conjecture that all starts reach it.
