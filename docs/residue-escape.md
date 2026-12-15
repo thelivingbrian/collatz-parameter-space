@@ -83,3 +83,5 @@ The affine residue map is a permutation since k is coprime to 3. The cycle conta
     (3ᵐ n + (3ᵐ−1)/2) / k.
 
 For n > 1 this is strictly less than n, since k−3ᵐ = (3ᵐ−1)/2. Every positive cycle must contain a division, so applying the bound to its minimum forces that minimum to be 1. Infinitely many escaping tails follow from the theorem for k > 2.
+
+See [what a single escaping tail would require](single-tail.md) for a necessary condition on any (1,1) candidate, including the cases where a and k share factors.
