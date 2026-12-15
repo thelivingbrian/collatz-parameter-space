@@ -19,13 +19,19 @@ lake build
 
 The repository pins Lean in `lean-toolchain` and uses no external Lake packages. The build checks both the proofs and the executable examples.
 
-## First certificate
+## Checked examples
 
-For k = 2, odd a, even b, and an odd start n, the odd residue is invariant. If a > 1 or b > 0, the value at step t is at least n + t, hence the orbit tends to infinity. The identity case (a, b) = (1, 0) is excluded and checked separately. The proof does not address (3, 1, 2).
+- Opposite parity at `k=2`: if `a+b` is odd, every odd value stays odd, and the orbit escapes unless the affine rule is the identity.
+- `(1,3,2)`: exactly two positive cycles. Lean checks both cycles and that every positive start reaches one of them.
+- `(2,1,3)`: a positive cycle and escaping orbits coexist. Lean checks the cycle through 1 and escape for residue 2 mod 3.
+- `(2,4,2)`: Lean checks that every positive odd orbit escapes. There is only one escaping tail up to eventual meeting.
+- `(2,-2,2)`: the separate signed-offset example has strict two-step descent. It is outside the atlas grid.
+
+See the [worked examples and definitions](docs/behavior.md). The classical cycle through 1 answers a cycle-existence question, not the classical conjecture that all starts reach it.
 
 ## What the experiment measures
 
-The first tracked claim is **every positive odd start diverges** for the chosen `(a, b, k)`. A checked growth argument can prove that claim; one checked periodic orbit from an odd start can refute it. Refuting it does not show that every orbit converges.
+Each triple has multiple proof questions: **does a positive cycle exist, does some positive start escape, does every positive start reach a cycle, and does every positive odd start escape?** Results are attached to a specific question. A periodic witness and an escaping witness can both be valid for the same parameters.
 
 The planned search compares three approaches on the same frozen statements and resource budgets:
 
@@ -41,4 +47,4 @@ See [the benchmark protocol](docs/benchmark.md) for how to record and interpret 
 
 [Open the live Collatz Proof Atlas](https://thelivingbrian.github.io/collatz-parameter-space/).
 
-Download or check out [`docs/atlas.html`](docs/atlas.html) and open it in a browser. Select a modulus to explore its `(a, b)` slice, then select a cell to inspect the checked result or imported attempts. It works offline and does not send run data anywhere. See the [run-log format](docs/benchmark.md#atlas-run-logs) to load results.
+Download or check out [`docs/atlas.html`](docs/atlas.html) and open it in a browser. Select a question and a modulus to explore its `(a, b)` slice. Select a cell to inspect its checked results or imported attempts. It works offline and does not send run data anywhere. See the [run-log format](docs/benchmark.md#atlas-run-logs) to load results.

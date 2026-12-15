@@ -21,10 +21,11 @@ main{max-width:1100px;margin:auto;padding:clamp(16px,4vw,48px)}header{border-bot
 <header>
 <p class="overline">Proof-search experiment</p>
 <h1>Collatz Proof Atlas</h1>
-<p>Claim tracked: <strong>every positive odd start diverges</strong> for the selected <code>(a, b, k)</code>.</p>
+<p>Explore which orbits cycle, which escape, and what we can prove about all starts.</p>
 <p class="muted">The map divides by <code>k</code> when divisible; otherwise it applies <code>a*n+b</code>. A timeout is a result about a search budget, not a proof about the map.</p>
 </header>
 <div class="toolbar">
+<label for="claim">Question</label><select id="claim"></select>
 <label for="slice">Modulus k</label><select id="slice"></select>
 <label class="link-button" for="upload">Run log (JSON)</label><input type="file" id="upload" accept=".json,application/json">
 <button type="button" id="reset" class="link-button" hidden>Clear log</button>
@@ -54,7 +55,17 @@ main{max-width:1100px;margin:auto;padding:clamp(16px,4vw,48px)}header{border-bot
 </main>
 <script>
 "use strict";
-const CLAIM = "all-positive-odd-starts-diverge";
+const ALL_ODD = "all-positive-odd-starts-diverge";
+const ESCAPE = "some-positive-start-escapes";
+const CYCLE = "some-positive-cycle-exists";
+const ALL_PERIODIC = "all-positive-starts-eventually-periodic";
+const claims = {
+  [CYCLE]:"Does a positive cycle exist?",
+  [ESCAPE]:"Does any positive start escape?",
+  [ALL_PERIODIC]:"Does every positive start reach a cycle?",
+  [ALL_ODD]:"Does every positive odd start escape?"
+};
+let selectedClaim = CYCLE;
 const A = 11, B = 10, K = 10;
 const MAX_RECORDS = 5000, MAX_FILE_BYTES = 2_000_000;
 const outcomes = new Set(["proof", "counterexample", "budget-exhausted", "error"]);
@@ -68,24 +79,46 @@ const node = (tag, text) => { const e=document.createElement(tag); if(text!==und
 const key = (a,b,k) => [a,b,k].join("/");
 const inRange = (x,lo,hi) => Number.isInteger(x) && x>=lo && x<=hi;
 const selection = {a:3,b:2,k:2};
-let records = new Map(), runId = "";
-function baseline(a,b,k){
-  if(k!==2) return null;
-  if(a===1 && b===0) return "refuted";
-  if(a%2===1 && b%2===0) return "known";
+let records = new Map(), runId = "", logClaim = "";
+const evidence = (state, text) => ({state, text});
+function baseline(a,b,k,claim = selectedClaim){
+  const id=key(a,b,k);
+  const identity=a===1 && b===0;
+  const parity=k===2 && (a+b)%2===1 && !identity;
+  const oddGrowth=parity || id==="2/4/2";
+  const growthText=parity
+    ? "Opposite-parity coefficients keep odd values odd and increase them at every step."
+    : "Every odd input n reaches n+2 in two steps, and the intermediate values also grow.";
+  const loops=identity ? "1 → 1." : ({
+    "3/1/2":"1 → 4 → 2 → 1.",
+    "1/3/2":"Two distinct cycles: 1 → 4 → 2 → 1 and 3 → 6 → 3.",
+    "2/1/3":"1 → 3 → 1."
+  })[id];
+  if(claim===CYCLE && loops) return evidence("known",loops);
+  if(claim===ALL_ODD && loops) return evidence("refuted","The odd start 1 is periodic. "+loops);
+  if(claim===ALL_ODD && oddGrowth) return evidence("known",growthText);
+  if(claim===ESCAPE && oddGrowth) return evidence("known","Start at 1. "+growthText);
+  if(claim===ESCAPE && id==="2/1/3") return evidence("known","Start at 2. Residue 2 mod 3 is invariant and increases at every step.");
+  if(claim===ESCAPE && id==="1/3/2") return evidence("refuted","Every positive start eventually reaches one of two checked cycles.");
+  if(claim===ALL_PERIODIC && id==="1/3/2") return evidence("known","Every positive start reaches 1 or 3, each on a different positive cycle.");
+  if(claim===ALL_PERIODIC && oddGrowth) return evidence("refuted","Start at 1. "+growthText);
+  if(claim===ALL_PERIODIC && id==="2/1/3") return evidence("refuted","Start at 2. Residue 2 mod 3 escapes.");
   return null;
+}
+function attempts(a,b,k){
+  return logClaim===selectedClaim ? (records.get(key(a,b,k)) || []) : [];
 }
 function status(a,b,k){
   const checked=baseline(a,b,k);
-  if(checked) return checked;
-  const runs=records.get(key(a,b,k)) || [];
+  if(checked) return checked.state;
+  const runs=attempts(a,b,k);
   if(runs.some(r=>r.outcome==="proof" || r.outcome==="counterexample"))return "reported";
   if(runs.some(r=>r.outcome==="budget-exhausted"))return "timeout";
   return runs.length ? "error" : "none";
 }
 function parseLog(raw){
   const data=JSON.parse(raw);
-  if(!data || data.schemaVersion!==1 || data.claim!==CLAIM ||
+  if(!data || data.schemaVersion!==1 || !Object.hasOwn(claims,data.claim) ||
     typeof data.runId!=="string" || !data.runId.trim() || data.runId.length>120 ||
     !Array.isArray(data.records) || data.records.length>MAX_RECORDS)
     throw new Error("Expected schemaVersion 1, the documented claim, a runId, and up to 5,000 records.");
@@ -101,7 +134,7 @@ function parseLog(raw){
     if(!result.has(id)) result.set(id,[]);
     result.get(id).push(r);
   });
-  return {id:data.runId,records:result,count:data.records.length};
+  return {id:data.runId,claim:data.claim,records:result,count:data.records.length};
 }
 function showDetails(){
   const {a,b,k}=selection;
@@ -109,13 +142,23 @@ function showDetails(){
   const s=status(a,b,k);
   const box=byId("detail-text");
   box.replaceChildren(node("p",states[s][1]));
-  if(s==="known")box.append(node("p","The odd residue is invariant and each step increases the value by at least one. See odd_orbit_diverges in Dynamics.lean."));
-  if(s==="refuted")box.append(node("p","The odd starting value 1 stays fixed, which refutes the tracked divergence claim. See odd_orbit_identity in Dynamics.lean."));
-  if(s==="none")box.append(node("p",a===3 && b===1 && k===2 ?
-    "Classical Collatz reference point. This cell has no run log for the divergence claim above." :
-    "No run record or checked baseline result for this triple."));
+  const checked=baseline(a,b,k);
+  if(checked)box.append(node("p",checked.text));
+  if(s==="none")box.append(node("p","No checked or reported result for this question. Other questions can have different answers."));
+  if(key(a,b,k)==="3/1/2")box.append(node("p","Classical Collatz asks whether every positive start reaches the cycle through 1. A checked cycle witness does not answer that."));
+  if(key(a,b,k)==="1/3/2")box.append(node("p","Exact cycle count: 2, using the checked exhaustive reachability result."));
+  if(key(a,b,k)==="2/4/2")box.append(node("p","There is one escaping tail up to eventual meeting: odd starts advance by 2 every two steps, and even starts eventually become odd. See the worked argument in the repository."));
+  const other=Object.keys(claims).filter(c=>c!==selectedClaim && baseline(a,b,k,c));
+  if(other.length){
+    const related=node("ul");
+    for(const c of other){
+      const check=baseline(a,b,k,c);
+      related.append(node("li",claims[c]+" "+(check.state==="known"?"Yes. ":"No. ")+check.text));
+    }
+    box.append(node("h3","Other checked answers"),related);
+  }
   const list=byId("attempts");
-  const runs=records.get(key(a,b,k))||[];
+  const runs=attempts(a,b,k);
   list.replaceChildren();
   if(runs.length){
     box.append(node("p","Imported run: "+runId));
@@ -136,7 +179,7 @@ function render(focus=false){
     for(let a=1;a<=A;a++){
       const s=status(a,b,selection.k), selected=a===selection.a && b===selection.b;
       counts[s]++;
-      if(records.has(key(a,b,selection.k)))tried++;
+      if(attempts(a,b,selection.k).length)tried++;
       const td=node("td"), el=node("button",states[s][0]);
       el.type="button";el.className="cell "+s;el.tabIndex=selected?0:-1;
       el.setAttribute("aria-pressed",String(selected));
@@ -158,10 +201,17 @@ function render(focus=false){
   }
   grid.tBodies[0].replaceChildren(body);
   byId("summary").textContent="This slice: "+counts.known+" covered by Lean proof · "+counts.refuted+
-    " checked counterexample · "+tried+" with imported attempts · "+counts.none+" not searched";
+    " checked refutation(s) · "+tried+" with imported attempts · "+counts.none+" not searched";
+  updateTemplate();
   showDetails();
   if(focus && chosen)chosen.focus();
 }
+const claimSelect=byId("claim");
+for(const [key,label] of Object.entries(claims)){
+  const option=node("option",label);option.value=key;claimSelect.append(option);
+}
+claimSelect.value=selectedClaim;
+claimSelect.addEventListener("change",()=>{selectedClaim=claimSelect.value;render();});
 const select=byId("slice");
 for(let k=2;k<=K;k++){const option=node("option",k);option.value=k;select.append(option);}
 select.value=selection.k;
@@ -178,21 +228,24 @@ byId("upload").addEventListener("change",async event=>{
     if(file.size>MAX_FILE_BYTES)throw new Error("Use a log smaller than 2 MB.");
     const parsed=parseLog(await file.text());
     if(token!==request)return;
-    records=parsed.records;runId=parsed.id;
+    records=parsed.records;runId=parsed.id;logClaim=parsed.claim;
+    selectedClaim=logClaim;claimSelect.value=logClaim;
     byId("reset").hidden=false;
-    message("Loaded "+parsed.count+" attempt record(s) from "+runId+".");
+    message("Loaded "+parsed.count+" attempt record(s) from "+runId+". Shown only for: "+claims[logClaim]);
     render();
   }catch(error){
     if(token===request)message("Log not loaded: "+error.message,true);
   }
 });
 byId("reset").addEventListener("click",()=>{
-  ++request;records=new Map();runId="";
+  ++request;records=new Map();runId="";logClaim="";
   byId("upload").value="";byId("reset").hidden=true;
   message("Run log cleared.");render();
 });
-byId("template").href="data:application/json;charset=utf-8,"+
-  encodeURIComponent(JSON.stringify({schemaVersion:1,claim:CLAIM,runId:"replace-with-run-id",records:[]},null,2)+"\n");
+function updateTemplate(){
+  byId("template").href="data:application/json;charset=utf-8,"+
+    encodeURIComponent(JSON.stringify({schemaVersion:1,claim:selectedClaim,runId:"replace-with-run-id",records:[]},null,2)+"\n");
+}
 render();
 </script>
 </body>

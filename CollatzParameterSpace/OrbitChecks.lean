@@ -17,4 +17,13 @@ example : 101 ≤ orbit 1 2 2 1 100 :=
 example : 45 ≤ orbit 3 0 2 5 40 :=
   (odd_orbit_growth 3 0 5 40 (by decide) (by decide) (by decide) (by decide)).2
 
+-- (2, 1, 2) uses the added even-multiplier, odd-offset case.
+example : 101 ≤ orbit 2 1 2 1 100 :=
+  (odd_orbit_growth_of_sum_odd 2 1 1 100 (by decide) (by decide) (by decide) (by decide)).2
+
+-- The signed-offset example tests odd, even-to-odd, and even-to-even starts.
+example : stepTwoMinusTwo (stepTwoMinusTwo 7) = 6 := by decide
+example : stepTwoMinusTwo (stepTwoMinusTwo 10) = 8 := by decide
+example : stepTwoMinusTwo (stepTwoMinusTwo 8) = 2 := by decide
+
 end CollatzParameterSpace

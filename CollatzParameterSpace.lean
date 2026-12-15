@@ -1,2 +1,3 @@
 import CollatzParameterSpace.Dynamics
 import CollatzParameterSpace.OrbitChecks
+import CollatzParameterSpace.Behavior
