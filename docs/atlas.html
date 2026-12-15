@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collatz Proof Atlas</title>
+<style>
+:root{color-scheme:light;--ink:#17303c;--muted:#4c626d;--paper:#f5f8f7;--line:#d9e3e1;--accent:#0b6657;--proof:#c4ebdb;--counter:#fbd3c9;--reported:#cce0fa;--timeout:#f9e7b1;--error:#ead9f6;--none:#ecf1f2}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:clamp(16px,4vw,48px)}header{border-bottom:1px solid var(--line);padding-bottom:1.25rem;margin-bottom:1.35rem}
+.overline{color:var(--accent);text-transform:uppercase;font-weight:700;letter-spacing:.13em;font-size:.75rem}h1,h2,p{margin:0 0 .6rem}h1{font-size:clamp(2rem,5vw,3.6rem);line-height:1.08;letter-spacing:-.045em}h2{font-size:1.12rem}.muted,caption{color:var(--muted)}code{font-size:.9em}.toolbar,.legend{display:flex;align-items:center;gap:.55rem .9rem;flex-wrap:wrap}
+.toolbar{margin-bottom:1rem}.toolbar label{font-weight:650}button,select,.link-button{font:inherit;color:inherit}select,.link-button{background:#fff;border:1px solid #a9bfbd;border-radius:.42rem;padding:.28rem .6rem}.link-button{cursor:pointer;text-decoration:none}
+.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(230px,1fr);gap:1rem}.panel{background:#fff;border:1px solid var(--line);border-radius:.75rem;padding:clamp(10px,2vw,20px);min-width:0}.scroll{overflow-x:auto}table{border-spacing:3px;width:100%;min-width:332px;text-align:center}caption{text-align:left;padding-bottom:.45rem;font-size:.87rem}th{font-weight:600;font-size:.78rem}td,th{padding:0}.cell{width:100%;height:2rem;border:1px solid transparent;border-radius:.28rem;cursor:pointer;color:#122d38;font-weight:720;font-size:.82rem}
+.cell[aria-pressed=true]{border:2px solid var(--ink)}:focus-visible{outline:3px solid #1766ac;outline-offset:2px}.known{background:var(--proof)}.refuted{background:var(--counter)}.reported{background:var(--reported)}.timeout{background:var(--timeout)}.error{background:var(--error)}.none{background:var(--none)}.legend{font-size:.78rem;margin-top:.65rem}.mark{display:inline-grid;place-items:center;min-width:1.3rem;height:1.3rem;border-radius:.23rem;font-weight:700}
+#summary,#import-status{font-size:.86rem;margin:.65rem 0 0}#details{overflow-wrap:anywhere}#attempts{padding-left:1.2rem}#attempts li{margin-bottom:.5rem}.notice{margin-top:1rem;font-size:.88rem}#import-status[data-error]{color:#9e2b1d}
+@media(max-width:730px){.layout{grid-template-columns:1fr}.cell{height:2.15rem}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<p class="overline">Proof-search experiment</p>
+<h1>Collatz Proof Atlas</h1>
+<p>Claim tracked: <strong>every positive odd start diverges</strong> for the selected <code>(a, b, k)</code>.</p>
+<p class="muted">The map divides by <code>k</code> when divisible; otherwise it applies <code>a*n+b</code>. A timeout is a result about a search budget, not a proof about the map.</p>
+</header>
+<div class="toolbar">
+<label for="slice">Modulus k</label><select id="slice"></select>
+<label class="link-button" for="upload">Run log (JSON)</label><input type="file" id="upload" accept=".json,application/json">
+<button type="button" id="reset" class="link-button" hidden>Clear log</button>
+<a class="link-button" id="template" download="collatz-run-template.json">Get log template</a>
+</div>
+<div class="layout">
+<section class="panel" aria-labelledby="map-title">
+<h2 id="map-title">Parameter slice</h2>
+<div class="scroll"><table id="grid"><caption>Columns: multiplier a · Rows: offset b. Use arrow keys to explore.</caption><thead></thead><tbody></tbody></table></div>
+<div class="legend" aria-label="Legend">
+<span><span class="mark known">✓</span> Lean baseline</span>
+<span><span class="mark refuted">×</span> Lean counterexample</span>
+<span><span class="mark reported">R</span> Reported result</span>
+<span><span class="mark timeout">T</span> Budget exhausted</span>
+<span><span class="mark error">!</span> Run error</span>
+<span><span class="mark none">·</span> Not searched</span>
+</div>
+<p id="summary" class="muted" aria-live="polite"></p>
+</section>
+<section class="panel" id="details" aria-labelledby="detail-title">
+<h2 id="detail-title"></h2><div id="detail-text" aria-live="polite"></div><ol id="attempts"></ol>
+</section>
+</div>
+<p class="notice muted">The built-in cells use checked Lean results, not simulations. Imported results are run-log claims; this viewer does not validate proofs. Files stay in your browser and aren’t saved on reload.</p>
+<p id="import-status" role="status"></p>
+</main>
+<script>
+"use strict";
+const CLAIM = "all-positive-odd-starts-diverge";
+const A = 11, B = 10, K = 10;
+const MAX_RECORDS = 5000, MAX_FILE_BYTES = 2_000_000;
+const outcomes = new Set(["proof", "counterexample", "budget-exhausted", "error"]);
+const states = {
+  known:["✓","Lean baseline"],refuted:["×","Lean counterexample"],
+  reported:["R","Reported result"],timeout:["T","Budget exhausted"],
+  error:["!","Run error"],none:["·","Not searched"]
+};
+const byId = id => document.getElementById(id);
+const node = (tag, text) => { const e=document.createElement(tag); if(text!==undefined)e.textContent=text; return e; };
+const key = (a,b,k) => [a,b,k].join("/");
+const inRange = (x,lo,hi) => Number.isInteger(x) && x>=lo && x<=hi;
+const selection = {a:3,b:2,k:2};
+let records = new Map(), runId = "";
+function baseline(a,b,k){
+  if(k!==2) return null;
+  if(a===1 && b===0) return "refuted";
+  if(a%2===1 && b%2===0) return "known";
+  return null;
+}
+function status(a,b,k){
+  const checked=baseline(a,b,k);
+  if(checked) return checked;
+  const runs=records.get(key(a,b,k)) || [];
+  if(runs.some(r=>r.outcome==="proof" || r.outcome==="counterexample"))return "reported";
+  if(runs.some(r=>r.outcome==="budget-exhausted"))return "timeout";
+  return runs.length ? "error" : "none";
+}
+function parseLog(raw){
+  const data=JSON.parse(raw);
+  if(!data || data.schemaVersion!==1 || data.claim!==CLAIM ||
+    typeof data.runId!=="string" || !data.runId.trim() || data.runId.length>120 ||
+    !Array.isArray(data.records) || data.records.length>MAX_RECORDS)
+    throw new Error("Expected schemaVersion 1, the documented claim, a runId, and up to 5,000 records.");
+  const result=new Map();
+  data.records.forEach((r,i)=>{
+    if(!r || !inRange(r.a,1,A) || !inRange(r.b,0,B) || !inRange(r.k,2,K) ||
+      typeof r.method!=="string" || !r.method.trim() || r.method.length>120 ||
+      !outcomes.has(r.outcome) || !Number.isFinite(r.budgetSeconds) || r.budgetSeconds<=0 ||
+      !Number.isFinite(r.elapsedSeconds) || r.elapsedSeconds<0 ||
+      (r.reference!==undefined && (typeof r.reference!=="string" || r.reference.length>300)))
+      throw new Error("Record "+(i+1)+" has an invalid parameter, method, outcome, budget, elapsed time, or reference.");
+    const id=key(r.a,r.b,r.k);
+    if(!result.has(id)) result.set(id,[]);
+    result.get(id).push(r);
+  });
+  return {id:data.runId,records:result,count:data.records.length};
+}
+function showDetails(){
+  const {a,b,k}=selection;
+  byId("detail-title").textContent="(a, b, k) = ("+[a,b,k].join(", ")+")";
+  const s=status(a,b,k);
+  const box=byId("detail-text");
+  box.replaceChildren(node("p",states[s][1]));
+  if(s==="known")box.append(node("p","The odd residue is invariant and each step increases the value by at least one. See odd_orbit_diverges in Dynamics.lean."));
+  if(s==="refuted")box.append(node("p","The odd starting value 1 stays fixed, which refutes the tracked divergence claim. See odd_orbit_identity in Dynamics.lean."));
+  if(s==="none")box.append(node("p",a===3 && b===1 && k===2 ?
+    "Classical Collatz reference point. This cell has no run log for the divergence claim above." :
+    "No run record or checked baseline result for this triple."));
+  const list=byId("attempts");
+  const runs=records.get(key(a,b,k))||[];
+  list.replaceChildren();
+  if(runs.length){
+    box.append(node("p","Imported run: "+runId));
+    for(const r of runs)
+      list.append(node("li",r.method+" · "+r.outcome+" · "+r.elapsedSeconds+" s / "+r.budgetSeconds+" s"+
+        (r.reference ? " · "+r.reference : "")));
+  }
+}
+function render(focus=false){
+  const grid=byId("grid"), head=node("tr");
+  head.append(node("th","b / a"));
+  for(let a=1;a<=A;a++){const th=node("th",a);th.scope="col";head.append(th);}
+  grid.tHead.replaceChildren(head);
+  const body=document.createDocumentFragment(), counts={known:0,refuted:0,reported:0,timeout:0,error:0,none:0};
+  let tried=0, chosen;
+  for(let b=0;b<=B;b++){
+    const row=node("tr"), th=node("th",b);th.scope="row";row.append(th);
+    for(let a=1;a<=A;a++){
+      const s=status(a,b,selection.k), selected=a===selection.a && b===selection.b;
+      counts[s]++;
+      if(records.has(key(a,b,selection.k)))tried++;
+      const td=node("td"), el=node("button",states[s][0]);
+      el.type="button";el.className="cell "+s;el.tabIndex=selected?0:-1;
+      el.setAttribute("aria-pressed",String(selected));
+      el.setAttribute("aria-label","a "+a+", b "+b+", k "+selection.k+": "+states[s][1]);
+      if(selected)chosen=el;
+      el.addEventListener("click",()=>{Object.assign(selection,{a,b});render(true);});
+      el.addEventListener("keydown",event=>{
+        const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
+        if(!d)return;
+        event.preventDefault();
+        if(inRange(a+d[0],1,A) && inRange(b+d[1],0,B)){
+          Object.assign(selection,{a:a+d[0],b:b+d[1]});
+          render(true);
+        }
+      });
+      td.append(el);row.append(td);
+    }
+    body.append(row);
+  }
+  grid.tBodies[0].replaceChildren(body);
+  byId("summary").textContent="This slice: "+counts.known+" covered by Lean proof · "+counts.refuted+
+    " checked counterexample · "+tried+" with imported attempts · "+counts.none+" not searched";
+  showDetails();
+  if(focus && chosen)chosen.focus();
+}
+const select=byId("slice");
+for(let k=2;k<=K;k++){const option=node("option",k);option.value=k;select.append(option);}
+select.value=selection.k;
+select.addEventListener("change",()=>{selection.k=Number(select.value);render();});
+let request=0;
+const message=(text,error=false)=>{
+  const e=byId("import-status");e.textContent=text;e.toggleAttribute("data-error",error);
+};
+byId("upload").addEventListener("change",async event=>{
+  const file=event.target.files[0];
+  if(!file)return;
+  const token=++request;
+  try{
+    if(file.size>MAX_FILE_BYTES)throw new Error("Use a log smaller than 2 MB.");
+    const parsed=parseLog(await file.text());
+    if(token!==request)return;
+    records=parsed.records;runId=parsed.id;
+    byId("reset").hidden=false;
+    message("Loaded "+parsed.count+" attempt record(s) from "+runId+".");
+    render();
+  }catch(error){
+    if(token===request)message("Log not loaded: "+error.message,true);
+  }
+});
+byId("reset").addEventListener("click",()=>{
+  ++request;records=new Map();runId="";
+  byId("upload").value="";byId("reset").hidden=true;
+  message("Run log cleared.");render();
+});
+byId("template").href="data:application/json;charset=utf-8,"+
+  encodeURIComponent(JSON.stringify({schemaVersion:1,claim:CLAIM,runId:"replace-with-run-id",records:[]},null,2)+"\n");
+render();
+</script>
+</body>
+</html>
