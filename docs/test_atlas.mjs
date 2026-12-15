@@ -14,7 +14,9 @@ for(let a=1; a<=11; a++) for(let b=0; b<=10; b++) for(let k=2; k<=10; k++){
   const row = rows.get([a,b,k].join());
   assert.ok(row);
   const counts = row.counts;
-  if(counts?.status==="verified") assert.ok(links[counts.source]);
+  if(["verified","partial"].includes(counts?.status)) assert.ok(links[counts.source]);
+  if(counts?.status==="partial") assert.notEqual(counts.c==null,counts.e==null);
+  else if(counts) assert.ok(counts.c!=null && counts.e!=null);
   if(counts?.status==="conjectured") assert.equal(counts.implied, null);
   for(const field of ["cycle","escape","periodic","odd"]){
     const answer = row[field];
@@ -36,6 +38,25 @@ for(const [id,c,e] of [["1,3,2","2","0"],["1,10,6","2","5"],["2,4,2","0","1"],
   const pair = rows.get(id).counts;
   assert.deepEqual([pair.c,pair.e], [c,e]);
 }
+const finite = rows.get("2,4,2").counts;
+assert.equal(finite.status,"verified");
+assert.equal(finite.source,"two_four_exact_counts");
+assert.deepEqual(finite.implied,{cycle:false,escape:true,periodic:false,odd:true});
+
+// Test the actual browser helpers even before a partial claim enters the grid.
+const {parseCount,countsLabel,matchesCount}=runInNewContext(
+  script.slice(script.indexOf("const parseCount="),script.indexOf("for(const cell of cells)")) +
+  "\n({parseCount,countsLabel,matchesCount})");
+assert.equal(parseCount(null),null);
+assert.equal(parseCount("0"),0);
+assert.equal(countsLabel(null),"?");
+const partial={c:null,e:parseCount("∞"),status:"partial"};
+assert.equal(matchesCount(partial,"","Infinity","partial"),true);
+assert.equal(matchesCount(partial,"0","Infinity",""),false);
+assert.equal(matchesCount(partial,"","","proven"),false);
+assert.equal(matchesCount(partial,"","","verified"),false);
+assert.equal(matchesCount({c:1,e:null,status:"partial"},"1","0",""),false);
+
 const classical = rows.get("3,1,2");
 assert.equal(classical.counts.status, "conjectured");
 assert.equal(classical.cycle.yes, true);

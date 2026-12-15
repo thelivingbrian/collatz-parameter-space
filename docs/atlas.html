@@ -54,6 +54,7 @@ th:first-child{width:30px}
 .cell:hover{box-shadow:inset 0 0 0 2px #628396}
 .cell[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 4px #fff}
 .cell:focus-visible{outline-offset:-2px}
+.partial{background:#e9e2fa;color:#4b2873}
 .verified,.known{background:#007568;color:white}
 .documented,.derivedYes,.reported{background:#dbeafd;color:#184c89}
 .conjectured,.timeout{background:#ffe5ae;color:#804600}
@@ -109,7 +110,8 @@ table{border-spacing:2px;min-width:302px}th:first-child{width:21px}
 <label for="cycles">Cycles</label><select id="cycles"></select>
 <label for="escapes">Tails</label><select id="escapes"></select>
 <label for="proof-filter">Status</label><select id="proof-filter">
-<option value="proven">All proven</option><option value="verified">Lean verified</option>
+<option value="proven">All proven pairs</option><option value="verified">Lean verified</option>
+<option value="partial">Partial (Lean)</option>
 <option value="documented">Written proof</option><option value="conjectured">Conjectured</option><option value="">Any</option></select>
 <button type="submit">Search</button>
 </form>
@@ -128,6 +130,7 @@ table{border-spacing:2px;min-width:302px}th:first-child{width:21px}
 </div>
 <div id="count-legend" class="legend">
 <span><i class="mark verified"></i> Lean verified</span>
+<span><i class="mark partial"></i> Partial (Lean)</span>
 <span><i class="mark documented"></i> Written proof</span>
 <span><i class="mark conjectured"></i> Conjectured</span>
 <span><i class="mark unevaluated"></i> Unknown</span>
@@ -163,7 +166,7 @@ table{border-spacing:2px;min-width:302px}th:first-child{width:21px}
 </div>
 <footer>
 <details id="guide"><summary>How to read the atlas</summary>
-<p>B(a, b, k) = (c, e) counts positive cycles up to rotation and escaping tails up to eventual meeting. ∞ means countably infinite. A dot means no result is recorded. Select a cell or use the arrow keys, then hover over the plot or use its arrow keys to inspect each step.</p>
+<p>B(a, b, k) = (c, e) counts positive cycles up to rotation and escaping tails up to eventual meeting. ∞ means countably infinite. A ? inside a pair marks a missing count. Choose Partial (Lean) in the search and leave the missing count set to Any. A dot means no result is recorded. Select a cell or use the arrow keys, then hover over the plot or use its arrow keys to inspect each step.</p>
 <p>Lean checks the registered proofs during the build. A written proof establishes counts outside the formal registry. The proof questions distinguish individual Lean results from answers inferred from counts. A plot shows one finite run and cannot establish escape.</p>
 </details>
 <details><summary>Import a proof-search log</summary>
@@ -210,12 +213,17 @@ if(!raw.startsWith("{")){
 const {cells,links}=JSON.parse(raw);
 const A=Math.max(...cells.map(x=>x.a)), B=Math.max(...cells.map(x=>x.b)), K=Math.max(...cells.map(x=>x.k));
 const countStates = {
-  verified:["✓","Lean verified"],documented:["✓","Written proof"],
+  verified:["✓","Lean verified"],partial:["?","Partial (Lean)"],documented:["✓","Written proof"],
   conjectured:["?","Conjectured"],unevaluated:["·","Unknown"]
 };
 const fields = {[CYCLE]:"cycle",[ALL_ODD]:"odd",[ESCAPE]:"escape",[ALL_PERIODIC]:"periodic"};
 const countCatalog=new Map(), registry=new Map();
-const parseCount=s=>s==="∞"?Infinity:Number(s);
+const parseCount=s=>s==null ? null : s==="∞" ? Infinity : Number(s);
+const countsLabel=n=>n==null ? "?" : n===Infinity ? "∞" : String(n);
+function matchesCount(x,c,e,proof){
+  return (!c || c===String(x.c)) && (!e || e===String(x.e)) &&
+    (!proof || proof===x.status || (proof==="proven" && ["verified","documented"].includes(x.status)));
+}
 for(const cell of cells){
   const {a,b,k,counts}=cell, id=key(a,b,k);
   registry.set(id,cell);
@@ -234,13 +242,12 @@ byId("help").onclick=()=>{byId("guide").open=true;};
 const inRange = (x,lo,hi) => Number.isInteger(x) && x>=lo && x<=hi;
 const selection = {a:3,b:1,k:2};
 let records = new Map(), runId = "", logClaim = "";
-const countsLabel = n => n===Infinity ? "∞" : String(n);
 function countAnswer(a,b,k,claim){
   const entry=countCatalog.get(key(a,b,k));
   const yes=entry?.implied?.[fields[claim]];
   if(yes==null)return null;
   return {state:yes?"derivedYes":"derivedNo",
-    text:"Implied by the proven pair ("+[entry.c,entry.e].map(countsLabel).join(", ")+")."};
+    text:"Implied by the known counts ("+[entry.c,entry.e].map(countsLabel).join(", ")+")."};
 }
 function questionAnswer(a,b,k,claim=selectedClaim){
   return baseline(a,b,k,claim) || countAnswer(a,b,k,claim);
@@ -372,7 +379,7 @@ function render(focus=false){
   }
   grid.tBodies[0].replaceChildren(body);
   byId("summary").textContent=countView
-    ? counts.verified+" verified · "+counts.documented+" written · "+counts.conjectured+" conjectured · "+counts.unevaluated+" unknown"
+    ? counts.verified+" verified · "+counts.partial+" partial · "+counts.documented+" written · "+counts.conjectured+" conjectured · "+counts.unevaluated+" unknown"
     : "This slice: "+(counts.known+counts.refuted)+" Lean-checked · "+(counts.derivedYes+counts.derivedNo)+
       " answered by count proofs · "+tried+" with imported attempts · "+counts.none+" with no recorded result";
   updateTemplate();
@@ -423,7 +430,7 @@ byId("reset").addEventListener("click",()=>{
   message("Run log cleared.");render();
 });
 for(const [id,field] of [["cycles","c"],["escapes","e"]]){
-  const counts=new Set([0,1,Infinity,...[...countCatalog.values()].map(x=>x[field])]);
+  const counts=new Set([0,1,Infinity,...[...countCatalog.values()].map(x=>x[field]).filter(n=>n!=null)]);
   const any=node("option","Any");any.value="";byId(id).append(any);
   for(const count of [...counts].sort((a,b)=>a-b)){
     const option=node("option",countsLabel(count));
@@ -434,8 +441,7 @@ for(const [id,field] of [["cycles","c"],["escapes","e"]]){
 byId("count-form").addEventListener("submit",event=>{
   event.preventDefault();
   const c=byId("cycles").value, e=byId("escapes").value, proof=byId("proof-filter").value;
-  const matches=[...countCatalog.values()].filter(x=>
-    (!c || c===String(x.c)) && (!e || e===String(x.e)) && (!proof || proof===x.status || (proof==="proven" && x.status!=="conjectured")));
+  const matches=[...countCatalog.values()].filter(x=>matchesCount(x,c,e,proof));
   byId("count-summary").textContent=matches.length
     ? matches.length+" "+(proof?proof+" ":"")+"match"+(matches.length===1?"":"es")+" across all displayed moduli."
     : "No matches for this filter. This is not a proof that the pair is impossible.";

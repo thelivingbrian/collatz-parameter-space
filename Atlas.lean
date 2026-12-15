@@ -1,6 +1,6 @@
 import CollatzParameterSpace
 
-open Lean CollatzParameterSpace
+open Lean CollatzParameterSpace CollatzParameterSpace.SubmissionSpecV1
 
 namespace Atlas
 
@@ -10,12 +10,13 @@ structure Answer (p : Prop) where
   proof : if yes then p else ¬ p
   source : Name
 
--- Add a constructor for each new shape of exact count theorem.
-inductive ExactPair (a b k : Nat) where
+-- Each count, including a single known coordinate, requires evidence at this cell.
+inductive CountEvidence (a b k : Nat) where
+  | claim (kind : Claim) (proof : Claim.statement a b k kind) (source : Name)
   | infiniteCycles (proof : InfinitelyManyCyclesNoEscape a b k) (source : Name)
 
 structure Checked (a b k : Nat) where
-  exactPair : Option (ExactPair a b k) := none
+  counts : Option (CountEvidence a b k) := none
   cycle : Option (Answer (∃ n, PeriodicStart a b k n)) := none
   escape : Option (Answer (∃ n, 0 < n ∧ Escapes a b k n)) := none
   periodic : Option (Answer (∀ n, 0 < n → ∃ t, PeriodicStart a b k (orbit a b k n t))) := none
@@ -57,7 +58,9 @@ def checked : (a b k : Nat) → Checked a b k
       one_three_all_eventually_periodic ``one_three_all_eventually_periodic
   | 2, 1, 3 => withEscape (loopOne two_one_three_periodic ``two_one_three_periodic)
       2 (by decide) (two_one_three_escape 2 rfl) ``two_one_three_escape
-  | 2, 4, 2 => oddGrowth two_four_odd_escape ``two_four_odd_escape
+  | 2, 4, 2 =>
+    { oddGrowth two_four_odd_escape ``two_four_odd_escape with
+      counts := some (.claim (.exactFinitePair 0 1) two_four_exact_counts ``two_four_exact_counts) }
   | a, b, k =>
     if hd : a = k ∧ b = 0 ∧ 2 ≤ k then by
       obtain ⟨rfl, rfl, hk⟩ := hd
@@ -65,7 +68,7 @@ def checked : (a b k : Nat) → Checked a b k
         diagonal_periodic hk (by rw [Nat.mod_eq_of_lt hk]; decide)
       exact { withCoverage (loopOne h ``diagonal_periodic)
           (diagonal_reaches_cycle hk) ``diagonal_reaches_cycle with
-        exactPair := some (.infiniteCycles (diagonal_behavior hk) ``diagonal_behavior) }
+        counts := some (.infiniteCycles (diagonal_behavior hk) ``diagonal_behavior) }
     else if hp : k = 2 ∧ 1 ≤ a ∧ (a+b) % 2 = 1 ∧ (1 < a ∨ 0 < b) then by
       obtain ⟨rfl, ha, hab, hg⟩ := hp
       exact oddGrowth (fun n hn => odd_orbit_diverges_of_sum_odd a b n ha hab hn hg)
@@ -114,11 +117,27 @@ def literature (a b k : Nat) : Json :=
     pair "0" "∞" "documented" "Nonmultiples stay in the affine branch and grow exponentially. Finitely many tails cannot cover them."
   else if a = 2 ∧ b = 1 ∧ k = 3 then
     pair "1" "∞" "documented" "Residue 2 escapes. Residue 1 contracts after two steps except at 1."
-  else if a = 2 ∧ b = 4 ∧ k = 2 then
-    pair "0" "1" "documented" "Odd starts advance by two every two steps. All even starts eventually reach an odd value."
   else if a = 3 ∧ b = 1 ∧ k = 2 then
     pair "1" "0" "conjectured" "The cycle through 1 is verified. Whether every positive start reaches it remains open."
   else Json.null
+
+-- Unknown coordinates and unanswered questions are JSON null, never zero.
+def partialCount (c e : Option String) (note : String) : Json :=
+  let implied := Json.mkObj [
+    ("cycle", toJson (c.map (· != "0"))), ("escape", toJson (e.map (· != "0"))),
+    ("periodic", toJson (e.map (· == "0"))),
+    ("odd", if e == some "0" then toJson false else Json.null)]
+  Json.mkObj [("c", toJson c), ("e", toJson e), ("status", "partial"),
+    ("proof", note), ("implied", implied)]
+
+def countResult (kind : Claim) : Json :=
+  match kind with
+  | .exactFinitePair c e => pair (toString c) (toString e) "verified"
+      "Distinct cycle and escape representatives cover every positive start."
+  | .infiniteCycles => partialCount (some "∞") none "Infinitely many disjoint positive cycles."
+  | .uniqueCycle => partialCount (some "1") none "Every periodic start belongs to one known cycle."
+  | .infiniteEscape => partialCount none (some "∞") "Infinitely many disjoint escaping tails."
+  | .noEscape => partialCount none (some "0") "No positive start escapes."
 
 def answer {p : Prop} (item : Option (Answer p)) : Json :=
   match item with
@@ -127,7 +146,8 @@ def answer {p : Prop} (item : Option (Answer p)) : Json :=
 
 def cell (a b k : Nat) : Json :=
   let r := checked a b k
-  let counts := match r.exactPair with
+  let counts := match r.counts with
+    | some (.claim kind _ src) => (countResult kind).setObjVal! "source" (toJson src.getString!)
     | none => literature a b k
     | some (.infiniteCycles _ src) => (pair "∞" "0" "verified"
         "Division reaches a nonmultiple m. Each pair m and km forms a cycle. Taking m = ki + 1 gives infinitely many disjoint cycles.").setObjVal! "source" (toJson src.getString!)
