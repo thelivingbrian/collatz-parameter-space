@@ -95,6 +95,23 @@ let records = new Map(), runId = "", logClaim = "";
 const gcd = (a,b) => b===0 ? a : gcd(b,a%b);
 const countsLabel = n => n===Infinity ? "∞" : String(n);
 function countCertificate(a,b,k){
+  const direct=directCount(a,b,k);
+  if(direct)return direct;
+  // Both reductions strictly decrease a or b. Keep direct explanations first.
+  const via=(x,y,reason)=>{
+    const result=countCertificate(x,y,k);
+    return result && {...result,proof:reason+' Reduced triple ('+[x,y,k].join(', ')+'). '+result.proof};
+  };
+  if(a%k===0 && b%k===0)
+    return via(a/k,b/k,"Each affine step forces a division. Compress the pair.");
+  if(b>0){
+    let d=gcd(a,b);
+    while(gcd(d,k)>1)d/=gcd(d,k);
+    if(d>1)return via(a,b/d,"All orbits enter the multiples of "+d+". Divide those states by "+d+".");
+  }
+  return null;
+}
+function directCount(a,b,k){
   if(a===1 && b===0)return {c:Infinity,e:0,proof:"Every nonmultiple of k is fixed. Each other start eventually reaches one by division."};
   if(a===1){
     const g=gcd(b,k), maxSteps=k/g-1, limit=Math.floor(maxSteps*b/(k-1));

@@ -38,6 +38,40 @@ Examples of families (even outside the plotted grid):
 
 In particular, e = 1 forces b = 2 and g = 2. Then L = 0 for every even k, so (1,1) is impossible for a = 1.
 
+### A sharp bound when the multiplier is 1
+
+If e > 0 then g > 1. Put m = b/g, so e = (g−1)m. The bound above gives
+L = floor(m(k−g)/(k−1)) < m. Every cycle needs a post-division state
+divisible by g in [1,L], since otherwise there is no next division.
+Distinct cycles cannot share that state. Thus gc ≤ L < m, giving
+
+    e ≥ (g−1)(gc+1) ≥ 2c+1.
+
+The family (1,4c+2,2c+2) above attains equality. For example (1,6,4)
+has cycle 2 → 8 → 2 and three escaping tails represented by 1, 3 and 5.
+This bound excludes e = 1 and e = 2 whenever c > 0 in this family of maps.
+
+### Reductions preserving both counts
+
+* **Forced division.** For (kA,kB,k), replace each affine step and the
+  immediately following division by the single step n → An+B. This gives
+  (A,B,k). The two maps have identical meeting classes because every
+  compressed edge expands to a path and every inserted state leads to
+  the next retained state by division in either map. Escape is equivalent
+  along the retained subsequence since each inserted value is k times the
+  next retained value. A nonescaping class contains exactly one cycle.
+* **Scale the states.** If d > 1 divides both a and b and is coprime to k,
+  every positive start enters the multiples of d by its first affine step
+  at the latest. That step occurs because repeated division decreases positive
+  multiples of k. Since k divides dn exactly when it divides n,
+  T(a,b,k;dn) = d T(a,b/d,k;n). Thus this invariant subset has precisely the
+  dynamics of (a,b/d,k) after rescaling. Finite prefixes change neither
+  escape nor eventual meeting.
+
+The bound above therefore holds for all triples reducing to multiplier 1.
+For example (4,24,4) reduces to (1,6,4) and also has counts (1,3).
+The reductions and bound are mathematical arguments, not Lean certificates.
+
 ### Higher multipliers
 
 If a > 1 and the residue map r ↦ ar+b mod k has a cycle avoiding 0, every start in one of its residues stays forever in the affine branch and grows exponentially. Two such starts can share a tail only if one is a forward iterate of the other: cancel the shorter of the two prefixes by injectivity of the affine map. A single tail class therefore contains at most O(log X) of those starts up to X, while each residue has positive density. This proves e = ∞. It applies, for example, when k = 2 and a+b is odd, or b = 0 and gcd(a,k) = 1. In both cases every start first divides to a nonmultiple of k and then escapes, so c = 0.
@@ -51,3 +85,5 @@ A search for (1,1) can exclude multiplier 1 and nonzero residue cycles in advanc
 ## Mathematical setting
 
 This is arithmetic dynamics. The functional graph has one arrow out of every state; cycles and escaping tails describe different components of its forward dynamics. A related topological model of the shortcut classical map uses the 2-adic integers, in which closeness means agreement modulo large powers of 2. Its binary-shift conjugacy describes parity itineraries but does not settle convergence of positive integer orbits. See [Bernstein and Lagarias, *The 3x + 1 Conjugacy Map*](https://www.cambridge.org/core/journals/canadian-journal-of-mathematics/article/3x-1-conjugacy-map/6975BB4A8C46CF6842217043AAF9EC13).
+
+For k a positive power of a ≥ 2, see the [power-modulus proof](power-moduli.md) of the same lower bound for finite positive e.
