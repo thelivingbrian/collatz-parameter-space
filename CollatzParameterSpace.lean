@@ -1,3 +1,4 @@
 import CollatzParameterSpace.Dynamics
 import CollatzParameterSpace.OrbitChecks
 import CollatzParameterSpace.Behavior
+import CollatzParameterSpace.SubmissionSpecV1
