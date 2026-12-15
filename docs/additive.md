@@ -21,7 +21,7 @@ python3 docs/additive.py --check-grid --check-box 30
 python3 docs/additive.py 4 224 16
 ```
 
-The 1,089 Atlas cells split into 141 cases with a neutral return, 801 with certified infinite escape and 147 where this method leaves escape undecided. The first group includes multiplier one and b = 0 identities. Of the 801, the [affine-only test](residue-escape.md) finds 769 and the new checker finds 32 more. The independent comparison covers all 26,071 triples with 2 ≤ a,k ≤ 30 and 0 ≤ b ≤ 30. It compares exact branch calculations, without a trajectory cutoff. The code is intended for small parameters.
+The 1,089 Atlas cells split into 141 cases with a neutral return, 801 with certified infinite escape and 147 where this method leaves escape undecided. A [descent certificate](descent-tree.md) settles (3,9,6) = (2,0) in that last group, leaving 146 cells for the [single-tail filters](single-tail.md#applying-the-necessary-conditions). The first group includes multiplier one and b = 0 identities. Of the 801, the [affine-only test](residue-escape.md) finds 769 and the new checker finds 32 more. The independent comparison covers all 26,071 triples with 2 ≤ a,k ≤ 30 and 0 ≤ b ≤ 30. It compares exact branch calculations, without a trajectory cutoff. The code is intended for small parameters.
 
 ## Why a repeated pattern forces the conjectured alternative
 

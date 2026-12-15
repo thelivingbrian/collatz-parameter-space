@@ -71,7 +71,7 @@ Let m be the largest divisor of b coprime to ak, with b > 0. The value gcd(n,m) 
 
 Run `python3 docs/build_atlas.py` and then `python3 docs/single_tail_filter.py`. The second script reads the local registry and leaves all Atlas labels unchanged. A conjecture never removes a candidate. A proved coordinate different from 1 suffices for exclusion.
 
-After the [additive mechanism results](additive.md), 147 of the 1,089 grid cells remain after registered exclusions, including classical Collatz. Applying the written filters in order removes three injective returns and 17 cases with at least three invariant classes. The remaining 127 cells are unresolved by these filters. No existence claim follows from surviving them.
+With both [residue-tree descent](descent-tree.md) and the [additive mechanism results](additive.md), 146 of the 1,089 cells remain after registered exclusions, including classical Collatz. The written filters exclude three injective returns and 17 cases with at least three invariant classes. The remaining 126 cells are unresolved by these filters. No existence claim follows from surviving them.
 
 ## A concrete sensitivity example
 

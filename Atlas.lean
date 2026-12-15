@@ -16,6 +16,7 @@ inductive CountEvidence (a b k : Nat) where
   | oneInfinite (proof : OneInfinite a b k) (source : Name)
   | allEscape (proof : (∀ n, 0 < n → Escapes a b k n) ∧ InfiniteEscape a b k) (source : Name)
   | infiniteCycles (proof : InfinitelyManyCyclesNoEscape a b k) (source : Name)
+  | cyclesInfinite (c : Nat) (proof : CyclesInfiniteEscape a b k c) (source : Name)
 
 structure Checked (a b k : Nat) where
   counts : Option (CountEvidence a b k) := none
@@ -84,6 +85,19 @@ def baseline : (a b k : Nat) → Checked a b k
         ``odd_orbit_diverges_of_sum_odd
     else {}
 
+-- A residue-tree certificate gives exact counts. The search only proposes it.
+def descent (r : Checked a b k) : Option (Checked a b k) :=
+  let cert := certFor a b k
+  if ok : checkCert a b k cert = true then
+    if traps : cert.traps.isEmpty = true then
+      some { r with counts := some (.claim (.exactFinitePair cert.cycles.length 0)
+        (descent_exact_counts ok traps) ``descent_exact_counts) }
+    else
+      some { r with counts := some (.cyclesInfinite cert.cycles.length
+        (descent_cycles_infinite_escape ok (by simpa using traps))
+        ``descent_cycles_infinite_escape) }
+  else none
+
 -- Retain individual answers and prefer exact certificates over partial counts.
 def checked (a b k : Nat) : Checked a b k :=
   let r := baseline a b k
@@ -92,9 +106,10 @@ def checked (a b k : Nat) : Checked a b k :=
     if full : coversNonzero k (trapSet a b k) = true then
       { r with counts := some (.allEscape (checked_all_escape h.1 h.2.1 h.2.2 full)
           ``checked_all_escape) }
-    else
+    else (descent r).getD
       { r with counts := some (.claim .infiniteEscape
           (checked_infinite_escape h.1 h.2.1 h.2.2) ``checked_infinite_escape) }
+  else if let some exactCounts := descent r then exactCounts
   else if h : 1 < a ∧ 2 ≤ k ∧ hasExpandingBlock a b k 16 = true then
     { r with counts := some (.claim .infiniteEscape
         (checked_expanding_block (Nat.le_of_lt h.1) h.2.1 h.2.2) ``checked_expanding_block) }
@@ -224,6 +239,9 @@ def cell (a b k : Nat) : Json :=
     | some (.claim kind _ src) => (countResult kind).setObjVal! "source" (toJson src.getString!)
     | some (.oneInfinite _ src) => (pair "1" "∞" "verified"
         "One positive cycle and infinitely many distinct escaping tails.").setObjVal!
+          "source" (toJson src.getString!)
+    | some (.cyclesInfinite c _ src) => (pair (toString c) "∞" "verified"
+        "A residue-tree certificate: every class of starts reaches a trapped residue or descends below a bound. Simulation below the bound finds every cycle.").setObjVal!
           "source" (toJson src.getString!)
     | some (.allEscape _ src) => (pair "0" "∞" "verified"
         "All nonzero residues are trapped. Every start escapes after any initial divisions.").setObjVal!

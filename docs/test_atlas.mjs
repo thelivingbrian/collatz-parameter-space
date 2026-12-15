@@ -72,7 +72,7 @@ function trapped(a,b,k,r){
   }
   return r!==0;
 }
-const byModulus=[];
+const byModulus=[], descentCells=[];
 for(let k=2;k<=10;k++){
   let certified=0;
   for(let a=2;a<=11;a++) for(let b=0;b<=10;b++){
@@ -89,6 +89,8 @@ for(let k=2;k<=10;k++){
       assert.equal(counts.c,null);
       assert.equal(counts.source,"checked_infinite_escape");
       assert.deepEqual(counts.implied,{cycle:null,escape:true,periodic:false,odd:null});
+    }else if(counts.source==="descent_cycles_infinite_escape"){
+      descentCells.push([a,b,k,counts]);
     }else{
       assert.ok(["2,1,3","3,1,4"].includes([a,b,k].join()));
     }
@@ -96,6 +98,43 @@ for(let k=2;k<=10;k++){
   byModulus.push(certified);
 }
 assert.deepEqual(byModulus,[55,77,85,88,93,99,90,83,99]);
+// Descent certificates without trapped residues give finite pairs (c,0).
+for(const row of cells){
+  if(row.counts?.source!=="descent_exact_counts") continue;
+  assert.equal(row.counts.e,"0");
+  assert.ok(Array.from({length:row.k-1},(_,i)=>trapped(row.a,row.b,row.k,i+1)).every(t=>!t));
+  descentCells.push([row.a,row.b,row.k,row.counts]);
+}
+// The search also closes (2,1,3) and (3,1,4), which keep their written proofs.
+assert.equal(descentCells.length,148);
+// Independently count the cycles reached from small starts. The Lean certificate
+// proves the count; this only checks that the exporter reports the same number.
+for(const [a,b,k,counts] of descentCells){
+  const [A,B,K]=[a,b,k].map(BigInt), cycles=new Set();
+  for(let n=1n;n<=300n;n++){
+    const seen=new Map();
+    let x=n;
+    for(let t=0;t<2000;t++){
+      if(x%K!==0n && trapped(a,b,k,Number(x%K))) break;
+      if(seen.has(x)){
+        let min=x, y=x;
+        do{ y=y%K===0n?y/K:A*y+B; if(y<min)min=y; }while(y!==x);
+        cycles.add(min);
+        break;
+      }
+      seen.set(x,t);
+      x=x%K===0n?x/K:A*x+B;
+    }
+  }
+  assert.equal(String(cycles.size),counts.c,[a,b,k].join());
+}
+assert.deepEqual(rows.get("2,8,10").counts.c,"3");
+// Exact descent certificates take precedence over the common-power calculation.
+for(const [id,c] of [["2,4,4","2"],["2,8,8","3"],["3,9,6","2"]]){
+  const pair=rows.get(id).counts;
+  assert.deepEqual([pair.status,pair.source,pair.c,pair.e],
+                   ["verified","descent_exact_counts",c,"0"]);
+}
 for(const [id,source] of [["2,1,3","two_one_three_counts"],["3,1,4","three_one_four_counts"]]){
   const {counts}=rows.get(id);
   assert.deepEqual([counts.status,counts.c,counts.e,counts.source],["verified","1","∞",source]);
@@ -122,8 +161,7 @@ for(const {k,counts} of cells){
   expanded[k-2]++;
 }
 assert.deepEqual(expanded,[13,6,6,3,0,0,3,1,0]);
-for(const [id,c,e] of [["4,8,4","0","1"],["2,4,4","2","0"],["4,0,8","∞","0"],
-                      ["2,8,8","3","0"],["3,9,3","0","2"]]){
+for(const [id,c,e] of [["4,8,4","0","1"],["4,0,8","∞","0"],["3,9,3","0","2"]]){
   const pair=rows.get(id).counts;
   assert.deepEqual([pair.status,pair.c,pair.e],["documented",c,e]);
 }

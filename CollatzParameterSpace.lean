@@ -8,3 +8,4 @@ import CollatzParameterSpace.FiniteTails
 import CollatzParameterSpace.ResidueEscape
 import CollatzParameterSpace.Neighbors
 import CollatzParameterSpace.Preimages
+import CollatzParameterSpace.DescentTree
