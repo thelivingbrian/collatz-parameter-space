@@ -16,6 +16,7 @@ inductive CountEvidence (a b k : Nat) where
   | oneInfinite (proof : OneInfinite a b k) (source : Name)
   | allEscape (proof : (∀ n, 0 < n → Escapes a b k n) ∧ InfiniteEscape a b k) (source : Name)
   | infiniteCycles (proof : InfinitelyManyCyclesNoEscape a b k) (source : Name)
+  | cyclesInfinite (c : Nat) (proof : CyclesInfiniteEscape a b k c) (source : Name)
 
 structure Checked (a b k : Nat) where
   counts : Option (CountEvidence a b k) := none
@@ -65,6 +66,8 @@ def baseline : (a b k : Nat) → Checked a b k
   | 3, 1, 4 =>
     { loopOne three_one_four_unique.1 ``three_one_four_unique with
       counts := some (.oneInfinite three_one_four_counts ``three_one_four_counts) }
+  | 2, 8, 4 =>
+    { counts := some (.claim (.exactFinitePair 0 3) two_eight_four_counts ``two_eight_four_counts) }
   | 2, 4, 2 =>
     { oddGrowth two_four_odd_escape ``two_four_odd_escape with
       counts := some (.claim (.exactFinitePair 0 1) two_four_exact_counts ``two_four_exact_counts) }
@@ -82,6 +85,19 @@ def baseline : (a b k : Nat) → Checked a b k
         ``odd_orbit_diverges_of_sum_odd
     else {}
 
+-- A residue-tree certificate gives exact counts. The search only proposes it.
+def descent (r : Checked a b k) : Option (Checked a b k) :=
+  let cert := certFor a b k
+  if ok : checkCert a b k cert = true then
+    if traps : cert.traps.isEmpty = true then
+      some { r with counts := some (.claim (.exactFinitePair cert.cycles.length 0)
+        (descent_exact_counts ok traps) ``descent_exact_counts) }
+    else
+      some { r with counts := some (.cyclesInfinite cert.cycles.length
+        (descent_cycles_infinite_escape ok (by simpa using traps))
+        ``descent_cycles_infinite_escape) }
+  else none
+
 -- Retain individual answers and prefer exact certificates over partial counts.
 def checked (a b k : Nat) : Checked a b k :=
   let r := baseline a b k
@@ -90,9 +106,13 @@ def checked (a b k : Nat) : Checked a b k :=
     if full : coversNonzero k (trapSet a b k) = true then
       { r with counts := some (.allEscape (checked_all_escape h.1 h.2.1 h.2.2 full)
           ``checked_all_escape) }
-    else
+    else (descent r).getD
       { r with counts := some (.claim .infiniteEscape
           (checked_infinite_escape h.1 h.2.1 h.2.2) ``checked_infinite_escape) }
+  else if let some exactCounts := descent r then exactCounts
+  else if h : 1 < a ∧ 2 ≤ k ∧ hasExpandingBlock a b k 16 = true then
+    { r with counts := some (.claim .infiniteEscape
+        (checked_expanding_block (Nat.le_of_lt h.1) h.2.1 h.2.2) ``checked_expanding_block) }
   else r
 
 -- Executable calculations from docs/behavior.md. These are never marked checked.
@@ -126,6 +146,59 @@ def pair (c e : String) (status note : String) : Json :=
   Json.mkObj [("c", toJson c), ("e", toJson e), ("status", toJson status),
     ("proof", toJson note), ("implied", implications)]
 
+-- Written common-power classification in docs/additive.md. These calculations
+-- cannot confer a Lean badge. Visit the section n = d^(s-1)*q with d ∤ q.
+def sectionNext (d r s h q : Nat) : Nat := Id.run do
+  let mut x := q+h
+  let mut j := (s-1+r)%s
+  for _ in [0:x.log2] do
+    if x%d != 0 then break
+    x := x/d
+    j := (j+1)%s
+  for _ in [0:s] do
+    if j == s-1 then break
+    x := x + h*d^(s-1-j)
+    j := (j+r)%s
+  return x
+
+-- Every section cycle lies below this bound. Leaving the interval
+-- suffices to stop this search since all its elements are tried as starts.
+def sectionCycles (d r s h jump : Nat) : Nat := Id.run do
+  let limit := d*d*jump/(d-1)
+  let mut seen := #[]
+  let mut count := 0
+  for start in [1:limit+1] do
+    if start%d == 0 then continue
+    let mut q := start
+    let mut path := #[]
+    for _ in [0:limit+1] do
+      if q > limit || seen.contains q then break
+      if path.contains q then
+        count := count+1
+        break
+      path := path.push q
+      q := sectionNext d r s h q
+    seen := seen ++ path
+  return count
+
+def powerPair (a b k : Nat) : Json := Id.run do
+  for d in [2:min a k + 1] do
+    for r in [1:a.log2+1] do
+      if d^r != a then continue
+      for s in [1:k.log2+1] do
+        if d^s != k || Nat.gcd r s != 1 then continue
+        if b == 0 then
+          return pair "∞" "0" "documented"
+            "A full rotation of the powers of the common base restores every reduced start."
+        let scale := d^(r+s-1)
+        if b%scale != 0 then return Json.null
+        let h := b/scale
+        let jump := h*((k-1)/(d-1))
+        let tails := jump - jump/(Nat.gcd h d)
+        return pair (toString (sectionCycles d r s h jump)) (toString tails) "documented"
+          "The common-power return map counts cycles in a bounded interval and tails by translation."
+  return Json.null
+
 def literature (a b k : Nat) : Json :=
   if a = 1 ∧ b = 0 then
     pair "∞" "0" "documented" "Every nonmultiple is fixed. Division takes every other start to one."
@@ -135,7 +208,7 @@ def literature (a b k : Nat) : Json :=
       "The finite return map counts cycles. Residues modulo b outside the multiples of gcd(b,k) give the escaping tails."
   else if a = 3 ∧ b = 1 ∧ k = 2 then
     pair "1" "0" "conjectured" "The cycle through 1 is verified. Whether every positive start reaches it remains open."
-  else Json.null
+  else powerPair a b k
 
 -- Unknown coordinates and unanswered questions are JSON null, never zero.
 def partialCount (c e : Option String) (note : String) : Json :=
@@ -166,6 +239,9 @@ def cell (a b k : Nat) : Json :=
     | some (.claim kind _ src) => (countResult kind).setObjVal! "source" (toJson src.getString!)
     | some (.oneInfinite _ src) => (pair "1" "∞" "verified"
         "One positive cycle and infinitely many distinct escaping tails.").setObjVal!
+          "source" (toJson src.getString!)
+    | some (.cyclesInfinite c _ src) => (pair (toString c) "∞" "verified"
+        "A residue-tree certificate: every class of starts reaches a trapped residue or descends below a bound. Simulation below the bound finds every cycle.").setObjVal!
           "source" (toJson src.getString!)
     | some (.allEscape _ src) => (pair "0" "∞" "verified"
         "All nonzero residues are trapped. Every start escapes after any initial divisions.").setObjVal!
