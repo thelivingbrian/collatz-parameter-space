@@ -27,6 +27,7 @@ The repository pins Lean in `lean-toolchain` and uses no external Lake packages.
 
 ## Checked examples
 
+- `(k,0,k)` for every `k ≥ 2`, including `(2,0,2)`: infinitely many positive cycles and no escaping tails. Repeated division reaches some `m` with `k ∤ m`, then the orbit alternates between `m` and `k*m`. Taking `m = k*i + 1` gives pairwise disjoint cycles.
 - Opposite parity at `k=2`: if `a+b` is odd, every odd value stays odd, and the orbit escapes unless the affine rule is the identity.
 - `(1,3,2)`: exactly two positive cycles. Lean checks both cycles and that every positive start reaches one of them.
 - `(2,1,3)`: a positive cycle and escaping orbits coexist. Lean checks the cycle through 1 and escape for residue 2 mod 3.
