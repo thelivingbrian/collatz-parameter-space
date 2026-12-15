@@ -54,7 +54,7 @@ For each k the denominator is 110 triples, with 2 ≤ a ≤ 11 and 0 ≤ b ≤ 1
 | 10 | 45 | 0 | 54 | 99 |
 | **Total** | **390** | **2** | **377** | **769** |
 
-Run `python3 docs/build_atlas.py` followed by `node docs/test_atlas.mjs`. The tests follow residues until zero or the first repeat, independently of the Lean search. In the Atlas, search for ∞ tails under **Partial (Lean)** for the 377 unresolved cycle counts. Use **All proven pairs** for complete counts.
+Run `python3 docs/build_atlas.py` followed by `node docs/test_atlas.mjs`. The tests follow residues until zero or the first repeat, independently of the Lean search. The **Partial (Lean)** search for ∞ tails includes these 377 cells plus 32 from [expanding returns that involve division](additive.md). Use **All proven pairs** for complete counts.
 
 ## Written arguments beyond the Lean results
 
