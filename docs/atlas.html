@@ -71,8 +71,8 @@ const selection = {a:3,b:2,k:2};
 let records = new Map(), runId = "";
 function baseline(a,b,k){
   if(k!==2) return null;
-  if(a===1 && b===0) return "refuted";
-  if(a%2===1 && b%2===0) return "known";
+  if((a===1 && b===0) || (a===3 && b===1)) return "refuted";
+  if((a+b)%2===1) return "known";
   return null;
 }
 function status(a,b,k){
@@ -109,11 +109,11 @@ function showDetails(){
   const s=status(a,b,k);
   const box=byId("detail-text");
   box.replaceChildren(node("p",states[s][1]));
-  if(s==="known")box.append(node("p","The odd residue is invariant and each step increases the value by at least one. See odd_orbit_diverges in Dynamics.lean."));
-  if(s==="refuted")box.append(node("p","The odd starting value 1 stays fixed, which refutes the tracked divergence claim. See odd_orbit_identity in Dynamics.lean."));
-  if(s==="none")box.append(node("p",a===3 && b===1 && k===2 ?
-    "Classical Collatz reference point. This cell has no run log for the divergence claim above." :
-    "No run record or checked baseline result for this triple."));
+  if(s==="known")box.append(node("p","The odd residue is invariant and each step increases the value by at least one. This applies when a and b have opposite parity. See odd_orbit_diverges_of_sum_odd in Dynamics.lean."));
+  if(s==="refuted")box.append(node("p",a===3 && b===1 ?
+    "The classical 1 → 4 → 2 → 1 cycle refutes universal odd-start divergence. It does not prove that all classical starts reach the cycle." :
+    "The odd starting value 1 stays fixed, which refutes the tracked divergence claim. See odd_orbit_identity in Dynamics.lean."));
+  if(s==="none")box.append(node("p","No run record or checked baseline result for this triple."));
   const list=byId("attempts");
   const runs=records.get(key(a,b,k))||[];
   list.replaceChildren();
@@ -158,7 +158,7 @@ function render(focus=false){
   }
   grid.tBodies[0].replaceChildren(body);
   byId("summary").textContent="This slice: "+counts.known+" covered by Lean proof · "+counts.refuted+
-    " checked counterexample · "+tried+" with imported attempts · "+counts.none+" not searched";
+    " checked counterexample(s) · "+tried+" with imported attempts · "+counts.none+" not searched";
   showDetails();
   if(focus && chosen)chosen.focus();
 }
