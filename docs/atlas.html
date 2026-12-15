@@ -166,7 +166,7 @@ table{border-spacing:2px;min-width:302px}th:first-child{width:21px}
 </div>
 <footer>
 <details id="guide"><summary>How to read the atlas</summary>
-<p>B(a, b, k) = (c, e) counts positive cycles up to rotation and escaping tails up to eventual meeting. ∞ means countably infinite. A ? inside a pair marks a missing count. Choose Partial (Lean) in the search and leave the missing count set to Any. A dot means no result is recorded. Select a cell or use the arrow keys, then hover over the plot or use its arrow keys to inspect each step.</p>
+<p>B(a, b, k) = (c, e) counts positive cycles up to rotation and escaping tails up to eventual meeting. ∞ means countably infinite. A ? inside a pair marks a missing count, and ≥n marks a Lean-verified lower bound on a missing count. Choose Partial (Lean) in the search and leave the missing count set to Any. A dot means no result is recorded. Select a cell or use the arrow keys, then hover over the plot or use its arrow keys to inspect each step.</p>
 <p>Lean checks the registered proofs during the build. A written proof establishes counts outside the formal registry. The proof questions distinguish individual Lean results from answers inferred from counts. A plot shows one finite run and cannot establish escape.</p>
 </details>
 <details><summary>Import a proof-search log</summary>
@@ -220,6 +220,9 @@ const fields = {[CYCLE]:"cycle",[ALL_ODD]:"odd",[ESCAPE]:"escape",[ALL_PERIODIC]
 const countCatalog=new Map(), registry=new Map();
 const parseCount=s=>s==null ? null : s==="∞" ? Infinity : Number(s);
 const countsLabel=n=>n==null ? "?" : n===Infinity ? "∞" : String(n);
+// An unknown coordinate may still carry a Lean-verified lower bound, shown as ≥n.
+const coordLabel=(x,f)=>x[f]!=null ? countsLabel(x[f]) : x[f+"Min"]!=null ? "≥"+x[f+"Min"] : "?";
+const pairLabel=(x,sep=", ")=>coordLabel(x,"c")+sep+coordLabel(x,"e");
 function matchesCount(x,c,e,proof){
   return (!c || c===String(x.c)) && (!e || e===String(x.e)) &&
     (!proof || proof===x.status || (proof==="proven" && ["verified","documented"].includes(x.status)));
@@ -227,7 +230,8 @@ function matchesCount(x,c,e,proof){
 for(const cell of cells){
   const {a,b,k,counts}=cell, id=key(a,b,k);
   registry.set(id,cell);
-  if(counts)countCatalog.set(id,{a,b,k,...counts,c:parseCount(counts.c),e:parseCount(counts.e)});
+  if(counts)countCatalog.set(id,{a,b,k,...counts,c:parseCount(counts.c),e:parseCount(counts.e),
+    cMin:parseCount(counts.cMin??null),eMin:parseCount(counts.eMin??null)});
 }
 function baseline(a,b,k,claim){
   const check=registry.get(key(a,b,k))[fields[claim]];
@@ -247,7 +251,7 @@ function countAnswer(a,b,k,claim){
   const yes=entry?.implied?.[fields[claim]];
   if(yes==null)return null;
   return {state:yes?"derivedYes":"derivedNo",
-    text:"Implied by the known counts ("+[entry.c,entry.e].map(countsLabel).join(", ")+")."};
+    text:"Implied by the known counts ("+pairLabel(entry)+")."};
 }
 function questionAnswer(a,b,k,claim=selectedClaim){
   return baseline(a,b,k,claim) || countAnswer(a,b,k,claim);
@@ -286,7 +290,7 @@ function parseLog(raw){
 function showDetails(){
   const {a,b,k}=selection;
   const entry=countCatalog.get(key(a,b,k));
-  const pair=entry?"("+[entry.c,entry.e].map(countsLabel).join(", ")+")":"?";
+  const pair=entry?"("+pairLabel(entry)+")":"?";
   byId("detail-title").textContent="B("+[a,b,k].join(", ")+") = "+pair;
   const badge=byId("badge"), kind=entry?.status || "unevaluated";
   badge.className="badge "+kind;
@@ -305,7 +309,16 @@ function showDetails(){
   }
   box.append(node("h3","Orbit counts"));
   box.append(node("p",entry?.proof || "No exact count is recorded for this triple."));
-  if(entry?.source)box.append(sourceLink(entry.source));
+  if(entry?.source && entry.source!==entry.boundSource)box.append(sourceLink(entry.source));
+  for(const f of ["c","e"]){
+    const min=entry?.[f+"Min"];
+    if(min==null || !entry.boundSource)continue;
+    const noun=f==="c" ? ["positive cycle","positive cycles"] : ["escaping tail","escaping tails"];
+    const p=node("p","Lower bound: Lean verifies "+min+" distinct "+noun[min===1?0:1]+
+      ". A bounded search found "+(min===1?"it":"them")+"; there may be more. ");
+    p.append(sourceLink(entry.boundSource));
+    box.append(p);
+  }
   if(kind==="documented"){
     const source=node("a","Read the count proof");
     source.href="https://github.com/thelivingbrian/collatz-parameter-space/blob/main/docs/behavior.md#exact-count-certificates";
@@ -354,7 +367,7 @@ function render(focus=false){
       const entry=countView ? countCatalog.get(key(a,b,selection.k)) : null;
       const s=countView ? (entry?.status || "unevaluated") : status(a,b,selection.k);
       const selected=a===selection.a && b===selection.b;
-      const pair=entry ? [entry.c,entry.e].map(countsLabel).join(",") : "";
+      const pair=entry ? pairLabel(entry,",") : "";
       counts[s]++;
       if(!countView && attempts(a,b,selection.k).length)tried++;
       const mark=pair ? pair+(s==="conjectured"?"?":"") : labels[s][0];
@@ -446,8 +459,9 @@ byId("count-form").addEventListener("submit",event=>{
     ? matches.length+" "+(proof?proof+" ":"")+"match"+(matches.length===1?"":"es")+" across all displayed moduli."
     : "No matches for this filter. This is not a proof that the pair is impossible.";
   const entries=document.createDocumentFragment();
-  for(const {a,b,k,c,e,status} of matches){
-    const button=node("button","B("+[a,b,k].join(", ")+") = ("+[c,e].map(countsLabel).join(", ")+") · "+countStates[status][1]);
+  for(const entry of matches){
+    const {a,b,k,status}=entry;
+    const button=node("button","B("+[a,b,k].join(", ")+") = ("+pairLabel(entry)+") · "+countStates[status][1]);
     button.type="button";button.className="link-button";button.dataset.key=key(a,b,k);
     button.setAttribute("aria-pressed",String(button.dataset.key===key(selection.a,selection.b,selection.k)));
     button.addEventListener("click",()=>{

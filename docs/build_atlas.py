@@ -20,8 +20,9 @@ for path in Path("CollatzParameterSpace").glob("*.lean"):
         if match := re.match(r"theorem (\w+)", line):
             lines[match[1]] = f"{revision}/{path}#L{n}"
 
-sources = {entry["source"] for row in data for entry in row.values()
-           if isinstance(entry, dict) and "source" in entry}
+sources = {entry[field] for row in data for entry in row.values()
+           if isinstance(entry, dict)
+           for field in ("source", "boundSource") if field in entry}
 catalog = {"cells": data, "links": {s: lines[s] for s in sorted(sources)}}
 payload = json.dumps(catalog, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
 template = Path("docs/atlas.html").read_text()
