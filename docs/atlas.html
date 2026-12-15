@@ -12,7 +12,7 @@ main{max-width:1100px;margin:auto;padding:clamp(16px,4vw,48px)}header{border-bot
 .toolbar{margin-bottom:1rem}.toolbar label{font-weight:650}button,select,.link-button{font:inherit;color:inherit}select,.link-button{background:#fff;border:1px solid #a9bfbd;border-radius:.42rem;padding:.28rem .6rem}.link-button{cursor:pointer;text-decoration:none}
 .layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(230px,1fr);gap:1rem}.panel{background:#fff;border:1px solid var(--line);border-radius:.75rem;padding:clamp(10px,2vw,20px);min-width:0}.scroll{overflow-x:auto}table{border-spacing:3px;width:100%;min-width:332px;text-align:center}caption{text-align:left;padding-bottom:.45rem;font-size:.87rem}th{font-weight:600;font-size:.78rem}td,th{padding:0}.cell{width:100%;height:2rem;border:1px solid transparent;border-radius:.28rem;cursor:pointer;color:#122d38;font-weight:720;font-size:.82rem}
 .cell[aria-pressed=true]{border:2px solid var(--ink)}:focus-visible{outline:3px solid #1766ac;outline-offset:2px}.known{background:var(--proof)}.refuted{background:var(--counter)}.reported{background:var(--reported)}.timeout{background:var(--timeout)}.error{background:var(--error)}.none{background:var(--none)}.legend{font-size:.78rem;margin-top:.65rem}.mark{display:inline-grid;place-items:center;min-width:1.3rem;height:1.3rem;border-radius:.23rem;font-weight:700}
-.count-search{margin-bottom:1rem}.count-search .toolbar{margin-bottom:.4rem}#count-results{display:flex;gap:.4rem;flex-wrap:wrap;padding:0;list-style:none;margin:.6rem 0 0;max-height:12rem;overflow:auto;padding:.25rem}#count-results button[aria-pressed=true]{border:2px solid var(--ink)}
+[hidden]{display:none!important}.proven{background:var(--proof)}.conjectured{background:#ffe19e}.unevaluated{background:var(--none)}.derivedYes{background:var(--proof)}.derivedNo{background:var(--counter)}.count-cell{font-size:clamp(.63rem,1.6vw,.82rem);white-space:nowrap;padding:0 .13rem}.count-search{margin-bottom:1rem}.count-search .toolbar{margin-bottom:.4rem}#count-results{display:flex;gap:.4rem;flex-wrap:wrap;padding:0;list-style:none;margin:.6rem 0 0;max-height:12rem;overflow:auto;padding:.25rem}#count-results button[aria-pressed=true]{border:2px solid var(--ink)}
 #summary,#import-status{font-size:.86rem;margin:.65rem 0 0}#details{overflow-wrap:anywhere}#attempts{padding-left:1.2rem}#attempts li{margin-bottom:.5rem}.notice{margin-top:1rem;font-size:.88rem}#import-status[data-error]{color:#9e2b1d}
 @media(max-width:730px){.layout{grid-template-columns:1fr}.cell{height:2.15rem}}
 </style>
@@ -26,7 +26,8 @@ main{max-width:1100px;margin:auto;padding:clamp(16px,4vw,48px)}header{border-bot
 <p class="muted">The map divides by <code>k</code> when divisible; otherwise it applies <code>a*n+b</code>. A timeout is a result about a search budget, not a proof about the map.</p>
 </header>
 <div class="toolbar">
-<label for="claim">Question</label><select id="claim"></select>
+<label for="view">Color by</label><select id="view"><option value="counts">Orbit-count status</option><option value="claims">Proof-search question</option></select>
+<span id="question-control" hidden><label for="claim">Question</label> <select id="claim"></select></span>
 <label for="slice">Modulus k</label><select id="slice"></select>
 <label class="link-button" for="upload">Run log (JSON)</label><input type="file" id="upload" accept=".json,application/json">
 <button type="button" id="reset" class="link-button" hidden>Clear log</button>
@@ -34,10 +35,11 @@ main{max-width:1100px;margin:auto;padding:clamp(16px,4vw,48px)}header{border-bot
 </div>
 <section class="panel count-search" aria-labelledby="count-title">
 <h2 id="count-title">Find by orbit counts (c, e)</h2>
-<p class="muted">Search all displayed moduli. Only exact counts are included: c counts cycles up to rotation, and e counts escaping orbits up to eventual meeting. ∞ means countably infinite.</p>
+<p class="muted">Search all displayed moduli. The menus list catalogued values plus 0, 1, and ∞ so you can check targets like (1,1). Here c counts cycles up to rotation, e counts escaping tails up to eventual meeting, and ∞ means countably infinite.</p>
 <form class="toolbar" id="count-form">
 <label for="cycles">Cycles (c)</label><select id="cycles"></select>
 <label for="escapes">Escape tails (e)</label><select id="escapes"></select>
+<label for="proof-filter">Status</label><select id="proof-filter"><option value="proven">Proven only</option><option value="conjectured">Conjectured only</option><option value="">Proven or conjectured</option></select>
 <button type="submit" class="link-button">Search</button>
 </form>
 <p id="count-summary" class="muted" role="status">Select counts to find matching triples.</p>
@@ -47,13 +49,20 @@ main{max-width:1100px;margin:auto;padding:clamp(16px,4vw,48px)}header{border-bot
 <section class="panel" aria-labelledby="map-title">
 <h2 id="map-title">Parameter slice</h2>
 <div class="scroll"><table id="grid"><caption>Columns: multiplier a · Rows: offset b. Use arrow keys to explore.</caption><thead></thead><tbody></tbody></table></div>
-<div class="legend" aria-label="Legend">
+<div id="count-legend" class="legend" aria-label="Orbit-count status legend">
+<span><span class="mark proven">✓</span> Proven pair</span>
+<span><span class="mark conjectured">?</span> Conjectured</span>
+<span><span class="mark unevaluated">·</span> Unevaluated</span>
+</div>
+<div id="claim-legend" class="legend" aria-label="Proof-search legend" hidden>
 <span><span class="mark known">✓</span> Lean baseline</span>
 <span><span class="mark refuted">×</span> Lean counterexample</span>
-<span><span class="mark reported">R</span> Reported result</span>
+<span><span class="mark derivedYes">Y</span> Yes, from count proof</span>
+<span><span class="mark derivedNo">N</span> No, from count proof</span>
+<span><span class="mark reported">R</span> Reported by imported log</span>
 <span><span class="mark timeout">T</span> Budget exhausted</span>
 <span><span class="mark error">!</span> Run error</span>
-<span><span class="mark none">·</span> Not searched</span>
+<span><span class="mark none">·</span> No recorded result for this question</span>
 </div>
 <p id="summary" class="muted" aria-live="polite"></p>
 </section>
@@ -61,7 +70,7 @@ main{max-width:1100px;margin:auto;padding:clamp(16px,4vw,48px)}header{border-bot
 <h2 id="detail-title"></h2><div id="detail-text" aria-live="polite"></div><ol id="attempts"></ol>
 </section>
 </div>
-<p class="notice muted">The question grid uses checked Lean results. Count search also includes exact counts from separately documented mathematical proofs. Imported run logs do not affect the count search, and this viewer does not validate their proofs. Files stay in your browser and aren’t saved on reload.</p>
+<p class="notice muted">Proven orbit counts have documented proofs, not necessarily Lean proofs of the exact pair. The question view distinguishes Lean checks, answers implied by proven counts, and reports from uploaded logs. Logs never change orbit-count status, and this viewer does not validate their proofs. Files stay in your browser and aren’t saved on reload.</p>
 <p id="import-status" role="status"></p>
 <p class="notice"><a href="https://github.com/thelivingbrian/collatz-parameter-space">Project source and benchmark protocol on GitHub</a></p>
 </main>
@@ -77,20 +86,24 @@ const claims = {
   [ALL_PERIODIC]:"Does every positive start reach a cycle?",
   [ALL_ODD]:"Does every positive odd start escape?"
 };
-let selectedClaim = CYCLE;
+let selectedClaim = CYCLE, selectedView = "counts";
 const A = 11, B = 10, K = 10;
 const MAX_RECORDS = 5000, MAX_FILE_BYTES = 2_000_000;
 const outcomes = new Set(["proof", "counterexample", "budget-exhausted", "error"]);
 const states = {
   known:["✓","Lean baseline"],refuted:["×","Lean counterexample"],
   reported:["R","Reported result"],timeout:["T","Budget exhausted"],
-  error:["!","Run error"],none:["·","Not searched"]
+  error:["!","Run error"],none:["·","No recorded result for this question"],
+  derivedYes:["Y","Yes, from count proof"],derivedNo:["N","No, from count proof"]
 };
 const byId = id => document.getElementById(id);
 const node = (tag, text) => { const e=document.createElement(tag); if(text!==undefined)e.textContent=text; return e; };
 const key = (a,b,k) => [a,b,k].join("/");
 const inRange = (x,lo,hi) => Number.isInteger(x) && x>=lo && x<=hi;
-const selection = {a:3,b:2,k:2};
+const countStates = {
+  proven:["✓","Proven"],conjectured:["?","Conjectured"],unevaluated:["·","Unevaluated"]
+};
+const selection = {a:3,b:1,k:2};
 let records = new Map(), runId = "", logClaim = "";
 const gcd = (a,b) => b===0 ? a : gcd(b,a%b);
 const countsLabel = n => n===Infinity ? "∞" : String(n);
@@ -124,10 +137,16 @@ function countCertificate(a,b,k){
   if(key(a,b,k)==="2/4/2")return {c:0,e:1,proof:"Odd starts advance by 2 every two steps, and even starts eventually become odd."};
   return null;
 }
-const certificates = new Map();
+const countCatalog = new Map();
+const namedConjectures = new Map([["3/1/2",{
+  c:1,e:0,origin:"Classical Collatz conjecture",
+  proof:"The cycle through 1 is Lean-checked. The assertion that every positive start reaches it remains conjectural."
+}]]);
 for(let k=2;k<=K;k++)for(let a=1;a<=A;a++)for(let b=0;b<=B;b++){
   const result=countCertificate(a,b,k);
-  if(result)certificates.set(key(a,b,k),{a,b,k,...result});
+  const id=key(a,b,k), conjecture=namedConjectures.get(id);
+  if(result)countCatalog.set(id,{a,b,k,status:"proven",origin:"Documented count proof",...result});
+  else if(conjecture)countCatalog.set(id,{a,b,k,status:"conjectured",...conjecture});
 }
 const evidence = (state, text) => ({state, text});
 function baseline(a,b,k,claim = selectedClaim){
@@ -154,11 +173,29 @@ function baseline(a,b,k,claim = selectedClaim){
   if(claim===ALL_PERIODIC && id==="2/1/3") return evidence("refuted","Start at 2. Residue 2 mod 3 escapes.");
   return null;
 }
+function countAnswer(a,b,k,claim){
+  const entry=countCatalog.get(key(a,b,k));
+  if(entry?.status!=="proven")return null;
+  const {c,e}=entry;
+  let yes;
+  if(claim===CYCLE)yes=c!==0;
+  if(claim===ESCAPE)yes=e!==0;
+  if(claim===ALL_PERIODIC)yes=e===0;
+  if(claim===ALL_ODD){
+    if(c===0)yes=true;
+    else if(e===0)yes=false;
+  }
+  if(yes===undefined)return null;
+  return evidence(yes?"derivedYes":"derivedNo","Implied by the proven pair ("+[c,e].map(countsLabel).join(", ")+").");
+}
+function questionAnswer(a,b,k,claim=selectedClaim){
+  return baseline(a,b,k,claim) || countAnswer(a,b,k,claim);
+}
 function attempts(a,b,k){
   return logClaim===selectedClaim ? (records.get(key(a,b,k)) || []) : [];
 }
 function status(a,b,k){
-  const checked=baseline(a,b,k);
+  const checked=questionAnswer(a,b,k);
   if(checked) return checked.state;
   const runs=attempts(a,b,k);
   if(runs.some(r=>r.outcome==="proof" || r.outcome==="counterexample"))return "reported";
@@ -188,35 +225,41 @@ function parseLog(raw){
 function showDetails(){
   const {a,b,k}=selection;
   byId("detail-title").textContent="(a, b, k) = ("+[a,b,k].join(", ")+")";
-  const s=status(a,b,k);
   const box=byId("detail-text");
-  box.replaceChildren(node("p",states[s][1]));
-  const checked=baseline(a,b,k);
-  if(checked)box.append(node("p",checked.text));
-  if(s==="none")box.append(node("p","No checked or reported result for this question. Other questions can have different answers."));
-  if(key(a,b,k)==="3/1/2")box.append(node("p","Classical Collatz asks whether every positive start reaches the cycle through 1. A checked cycle witness does not answer that."));
-  const cert=certificates.get(key(a,b,k));
+  box.replaceChildren();
+  const entry=countCatalog.get(key(a,b,k));
   box.append(node("h3","Orbit counts"));
-  if(cert){
-    box.append(node("p","Exact (c, e) = ("+[cert.c,cert.e].map(countsLabel).join(", ")+"). "+cert.proof));
-    const source=node("a","Read the count proofs");
-    source.href="https://github.com/thelivingbrian/collatz-parameter-space/blob/main/docs/behavior.md#exact-count-certificates";
-    box.append(source);
+  if(entry){
+    box.append(node("p",countStates[entry.status][1]+" (c, e) = ("+
+      [entry.c,entry.e].map(countsLabel).join(", ")+"). "+entry.origin+": "+entry.proof));
+    if(entry.status==="proven"){
+      const source=node("a","Read the count proofs");
+      source.href="https://github.com/thelivingbrian/collatz-parameter-space/blob/main/docs/behavior.md#exact-count-certificates";
+      box.append(source);
+    }
   }else{
     const cycle=baseline(a,b,k,CYCLE), escape=baseline(a,b,k,ESCAPE);
-    box.append(node("p","Exact pair not known here. "+(cycle?.state==="known"?"At least one cycle is checked. ":"")+(escape?.state==="known"?"At least one escaping tail is checked.":"")));
+    box.append(node("p","Unevaluated: no exact pair is recorded. Known partial results may still exist."));
+    if(cycle?.state==="known")box.append(node("p","At least one cycle is Lean-checked."));
+    if(escape?.state==="known")box.append(node("p","At least one escaping tail is Lean-checked."));
   }
-  const other=Object.keys(claims).filter(c=>c!==selectedClaim && baseline(a,b,k,c));
+  if(selectedView==="claims"){
+    const state=status(a,b,k);
+    box.append(node("h3",claims[selectedClaim]),node("p",states[state][1]+"."));
+    const answer=questionAnswer(a,b,k);
+    if(answer)box.append(node("p",answer.text));
+  }
+  const other=Object.keys(claims).filter(c=>(selectedView==="counts" || c!==selectedClaim) && baseline(a,b,k,c));
   if(other.length){
     const related=node("ul");
     for(const c of other){
       const check=baseline(a,b,k,c);
       related.append(node("li",claims[c]+" "+(check.state==="known"?"Yes. ":"No. ")+check.text));
     }
-    box.append(node("h3","Other checked answers"),related);
+    box.append(node("h3","Lean-checked answers"),related);
   }
   const list=byId("attempts");
-  const runs=attempts(a,b,k);
+  const runs=selectedView==="claims" ? attempts(a,b,k) : [];
   list.replaceChildren();
   if(runs.length){
     box.append(node("p","Imported run: "+runId));
@@ -229,22 +272,32 @@ function render(focus=false){
   for(const result of byId("count-results").querySelectorAll("button")){
     result.setAttribute("aria-pressed",String(result.dataset.key===key(selection.a,selection.b,selection.k)));
   }
+  const countView=selectedView==="counts";
+  const labels=countView ? countStates : states;
+  byId("count-legend").hidden=!countView;
+  byId("claim-legend").hidden=countView;
+  byId("question-control").hidden=countView;
+  byId("map-title").textContent=countView?"Orbit-count slice":"Proof-search question slice";
   const grid=byId("grid"), head=node("tr");
   head.append(node("th","b / a"));
   for(let a=1;a<=A;a++){const th=node("th",a);th.scope="col";head.append(th);}
   grid.tHead.replaceChildren(head);
-  const body=document.createDocumentFragment(), counts={known:0,refuted:0,reported:0,timeout:0,error:0,none:0};
+  const body=document.createDocumentFragment(), counts=Object.fromEntries(Object.keys(labels).map(s=>[s,0]));
   let tried=0, chosen;
   for(let b=0;b<=B;b++){
     const row=node("tr"), th=node("th",b);th.scope="row";row.append(th);
     for(let a=1;a<=A;a++){
-      const s=status(a,b,selection.k), selected=a===selection.a && b===selection.b;
+      const entry=countView ? countCatalog.get(key(a,b,selection.k)) : null;
+      const s=countView ? (entry?.status || "unevaluated") : status(a,b,selection.k);
+      const selected=a===selection.a && b===selection.b;
+      const pair=entry ? [entry.c,entry.e].map(countsLabel).join(",") : "";
       counts[s]++;
-      if(attempts(a,b,selection.k).length)tried++;
-      const td=node("td"), el=node("button",states[s][0]);
-      el.type="button";el.className="cell "+s;el.tabIndex=selected?0:-1;
+      if(!countView && attempts(a,b,selection.k).length)tried++;
+      const mark=pair ? pair+(s==="conjectured"?"?":"") : labels[s][0];
+      const td=node("td"), el=node("button",mark);
+      el.type="button";el.className="cell "+s+(countView?" count-cell":"");el.tabIndex=selected?0:-1;
       el.setAttribute("aria-pressed",String(selected));
-      el.setAttribute("aria-label","a "+a+", b "+b+", k "+selection.k+": "+states[s][1]);
+      el.setAttribute("aria-label","a "+a+", b "+b+", k "+selection.k+": "+labels[s][1]+(pair?" ("+pair+")":""));
       if(selected)chosen=el;
       el.addEventListener("click",()=>{Object.assign(selection,{a,b});render(true);});
       el.addEventListener("keydown",event=>{
@@ -261,12 +314,17 @@ function render(focus=false){
     body.append(row);
   }
   grid.tBodies[0].replaceChildren(body);
-  byId("summary").textContent="This slice: "+counts.known+" covered by Lean proof · "+counts.refuted+
-    " checked refutation(s) · "+tried+" with imported attempts · "+counts.none+" not searched";
+  byId("summary").textContent=countView
+    ? "This slice: "+counts.proven+" proven · "+counts.conjectured+" conjectured · "+counts.unevaluated+" unevaluated"
+    : "This slice: "+(counts.known+counts.refuted)+" Lean-checked · "+(counts.derivedYes+counts.derivedNo)+
+      " answered by count proofs · "+tried+" with imported attempts · "+counts.none+" with no recorded result";
   updateTemplate();
   showDetails();
   if(focus && chosen)chosen.focus();
 }
+const viewSelect=byId("view");
+viewSelect.value=selectedView;
+viewSelect.addEventListener("change",()=>{selectedView=viewSelect.value;render();});
 const claimSelect=byId("claim");
 for(const [key,label] of Object.entries(claims)){
   const option=node("option",label);option.value=key;claimSelect.append(option);
@@ -291,6 +349,7 @@ byId("upload").addEventListener("change",async event=>{
     if(token!==request)return;
     records=parsed.records;runId=parsed.id;logClaim=parsed.claim;
     selectedClaim=logClaim;claimSelect.value=logClaim;
+    selectedView="claims";viewSelect.value=selectedView;
     byId("reset").hidden=false;
     message("Loaded "+parsed.count+" attempt record(s) from "+runId+". Shown only for: "+claims[logClaim]);
     render();
@@ -304,7 +363,7 @@ byId("reset").addEventListener("click",()=>{
   message("Run log cleared.");render();
 });
 for(const [id,field] of [["cycles","c"],["escapes","e"]]){
-  const counts=new Set([0,1,Infinity,...[...certificates.values()].map(x=>x[field])]);
+  const counts=new Set([0,1,Infinity,...[...countCatalog.values()].map(x=>x[field])]);
   const any=node("option","Any");any.value="";byId(id).append(any);
   for(const count of [...counts].sort((a,b)=>a-b)){
     const option=node("option",countsLabel(count));
@@ -314,20 +373,21 @@ for(const [id,field] of [["cycles","c"],["escapes","e"]]){
 }
 byId("count-form").addEventListener("submit",event=>{
   event.preventDefault();
-  const c=byId("cycles").value, e=byId("escapes").value;
-  const matches=[...certificates.values()].filter(x=>
-    (!c || c===String(x.c)) && (!e || e===String(x.e)));
+  const c=byId("cycles").value, e=byId("escapes").value, proof=byId("proof-filter").value;
+  const matches=[...countCatalog.values()].filter(x=>
+    (!c || c===String(x.c)) && (!e || e===String(x.e)) && (!proof || proof===x.status));
   byId("count-summary").textContent=matches.length
-    ? matches.length+" certified match"+(matches.length===1?"":"es")+" across all displayed moduli."
-    : "No certified matches in the atlas. This is not a proof that the pair is impossible.";
+    ? matches.length+" "+(proof?proof+" ":"")+"match"+(matches.length===1?"":"es")+" across all displayed moduli."
+    : "No matches for this filter. This is not a proof that the pair is impossible.";
   const entries=document.createDocumentFragment();
-  for(const {a,b,k,c,e} of matches){
-    const button=node("button","("+[a,b,k].join(", ")+") → ("+[c,e].map(countsLabel).join(", ")+")");
+  for(const {a,b,k,c,e,status} of matches){
+    const button=node("button","("+[a,b,k].join(", ")+") → ("+[c,e].map(countsLabel).join(", ")+") · "+countStates[status][1]);
     button.type="button";button.className="link-button";button.dataset.key=key(a,b,k);
     button.setAttribute("aria-pressed",String(button.dataset.key===key(selection.a,selection.b,selection.k)));
     button.addEventListener("click",()=>{
       Object.assign(selection,{a,b,k});
       select.value=k;
+      selectedView="counts";viewSelect.value=selectedView;
       render(true);
     });
     const li=node("li");li.append(button);entries.append(li);
