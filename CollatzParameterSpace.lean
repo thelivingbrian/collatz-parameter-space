@@ -9,3 +9,4 @@ import CollatzParameterSpace.ResidueEscape
 import CollatzParameterSpace.Neighbors
 import CollatzParameterSpace.Preimages
 import CollatzParameterSpace.DescentTree
+import CollatzParameterSpace.InvariantDivisor
