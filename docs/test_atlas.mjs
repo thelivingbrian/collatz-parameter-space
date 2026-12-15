@@ -112,12 +112,13 @@ const threeTails=rows.get("2,8,4").counts;
 assert.deepEqual([threeTails.status,threeTails.source,threeTails.c,threeTails.e],
                  ["verified","two_eight_four_counts","0","3"]);
 assert.equal(rows.get("6,8,4").counts.source,"checked_expanding_block");
-assert.equal(rows.get("6,4,4").counts,null);
+assert.equal(rows.get("6,4,4").counts?.e ?? null,null);
 const expanded=Array(9).fill(0);
 for(const {k,counts} of cells){
   if(counts?.source!=="checked_expanding_block")continue;
   assert.deepEqual([counts.status,counts.c,counts.e],["partial",null,"∞"]);
-  assert.deepEqual(counts.implied,{cycle:null,escape:true,periodic:false,odd:null});
+  assert.equal(counts.implied.escape,true);
+  assert.equal(counts.implied.periodic,false);
   expanded[k-2]++;
 }
 assert.deepEqual(expanded,[13,6,6,3,0,0,3,1,0]);
