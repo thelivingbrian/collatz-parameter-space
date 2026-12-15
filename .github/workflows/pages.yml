@@ -3,7 +3,6 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: [docs/atlas.html]
 
 permissions:
   contents: read
@@ -20,8 +19,12 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Stage only the atlas
-        run: install -D -m 0644 docs/atlas.html _site/index.html
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          use-mathlib-cache: "false"
+          build: "false"
+      - run: python3 docs/build_atlas.py
+      - run: node docs/test_atlas.mjs
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: _site

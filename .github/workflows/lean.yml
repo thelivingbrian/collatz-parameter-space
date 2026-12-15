@@ -18,3 +18,11 @@ jobs:
         with:
           use-mathlib-cache: 'false'
           build: 'true'
+      - run: python3 docs/build_atlas.py
+      - run: node docs/test_atlas.mjs
+      - name: Attach the offline atlas for review
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: collatz-atlas
+          path: _site/index.html

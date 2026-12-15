@@ -8,6 +8,7 @@ Count finite cycles up to rotation. Count escaping tails, when useful, up to eve
 
 | Parameters | Behavior | Evidence |
 | --- | --- | --- |
+| (k,0,k), k ≥ 2 | B(k,0,k) = (∞,0). Every orbit reaches a two-cycle. | [Diagonal.lean](../CollatzParameterSpace/Diagonal.lean) proves that the cycles through ki + 1 are pairwise disjoint and no positive start escapes. |
 | (1,0,k), k ≥ 2 | 1 is a fixed point. Every positive integer not divisible by k is also fixed. | The fixed orbit from 1 and its non-escape are checked in Lean. The general fixed-point observation follows directly from the rule. |
 | (1,3,2) | Exactly two positive cycles and no escape. | Lean checks the periods of 1 and 3 and shows every positive orbit visits one of those starts. The cycles 1 → 4 → 2 → 1 and 3 → 6 → 3 are disjoint and exhaust the cycles. |
 | (2,1,3) | A positive cycle and an escaping orbit coexist. | Lean checks 1 → 3 → 1 and that every start congruent to 2 mod 3 escapes. The exact pair (1, ∞) follows from the separate argument below. |
