@@ -41,20 +41,20 @@ At k = 2, `classical_exact_iff` proves that the v1 statement `HasExactCounts 3 1
 
 For each k the denominator is 110 triples, with 2 ≤ a ≤ 11 and 0 ≤ b ≤ 10. These counts are lower bounds on the number of triples with infinitely many escaping tails. They say nothing about the probability of escape for a random starting value.
 
-| k | Full trap, (0,∞) | Mixed, (1,∞) | Only e = ∞ certified | Total e = ∞ |
+| k | Full trap, (0,∞) | Exact (c,∞), c finite | Only e = ∞ certified | Total e = ∞ |
 | ---: | ---: | ---: | ---: | ---: |
 | 2 | 55 | 0 | 0 | 55 |
-| 3 | 49 | 1 | 27 | 77 |
-| 4 | 46 | 1 | 38 | 85 |
-| 5 | 40 | 0 | 48 | 88 |
-| 6 | 49 | 0 | 44 | 93 |
-| 7 | 27 | 0 | 72 | 99 |
-| 8 | 42 | 0 | 48 | 90 |
-| 9 | 37 | 0 | 46 | 83 |
-| 10 | 45 | 0 | 54 | 99 |
-| **Total** | **390** | **2** | **377** | **769** |
+| 3 | 49 | 7 | 21 | 77 |
+| 4 | 46 | 11 | 28 | 85 |
+| 5 | 40 | 8 | 40 | 88 |
+| 6 | 49 | 22 | 22 | 93 |
+| 7 | 27 | 18 | 54 | 99 |
+| 8 | 42 | 22 | 26 | 90 |
+| 9 | 37 | 17 | 29 | 83 |
+| 10 | 45 | 25 | 29 | 99 |
+| **Total** | **390** | **130** | **249** | **769** |
 
-Run `python3 docs/build_atlas.py` followed by `node docs/test_atlas.mjs`. The tests follow residues until zero or the first repeat, independently of the Lean search. In the Atlas, search for ∞ tails under **Partial (Lean)** for the 377 unresolved cycle counts. Use **All proven pairs** for complete counts.
+Run `python3 docs/build_atlas.py` followed by `node docs/test_atlas.mjs`. The tests follow residues until zero or the first repeat, independently of the Lean search. The middle column counts the two written proofs (2,1,3) and (3,1,4) and 128 [residue-tree certificates](descent-tree.md), whose finite cycle counts range from 0 to 3. In the Atlas, search for ∞ tails under **Partial (Lean)** for the 249 unresolved cycle counts. Use **All proven pairs** for complete counts.
 
 ## Written arguments beyond the Lean results
 

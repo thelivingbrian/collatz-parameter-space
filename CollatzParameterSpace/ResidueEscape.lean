@@ -111,7 +111,7 @@ def validTrap (a b k : Nat) (rs : List Nat) : Bool :=
 def coversNonzero (k : Nat) (rs : List Nat) : Bool :=
   (List.range k).all (fun x => x == 0 || rs.contains x)
 
-private theorem trap_of_check {rs : List Nat} (ok : validTrap a b k rs = true) :
+theorem trap_of_check {rs : List Nat} (ok : validTrap a b k rs = true) :
     ∃ x, AffineTrap a b k x (fun n => n % k ∈ rs) := by
   simp only [validTrap, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
     List.contains_iff] at ok
