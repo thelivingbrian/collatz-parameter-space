@@ -47,4 +47,4 @@ See [the benchmark protocol](docs/benchmark.md) for how to record and interpret 
 
 [Open the live Collatz Proof Atlas](https://thelivingbrian.github.io/collatz-parameter-space/).
 
-Download or check out [`docs/atlas.html`](docs/atlas.html) and open it in a browser. Select a question and a modulus to explore its `(a, b)` slice. Select a cell to inspect its checked results or imported attempts. It works offline and does not send run data anywhere. See the [run-log format](docs/benchmark.md#atlas-run-logs) to load results.
+Download or check out [`docs/atlas.html`](docs/atlas.html) and open it in a browser. Select a question and a modulus to explore its `(a, b)` slice. Select a cell to inspect its checked results or imported attempts. Search by exact cycle and escaping-tail counts `(c, e)` across all displayed moduli. Count search uses the [documented count certificates](docs/behavior.md#exact-count-certificates), independently of run logs. It works offline and does not send run data anywhere. See the [run-log format](docs/benchmark.md#atlas-run-logs) to load results.
