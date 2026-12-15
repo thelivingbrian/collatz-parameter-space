@@ -15,6 +15,8 @@ Find a triple `(a, b, k)` with exactly one positive cycle and exactly one escapi
 
 A successful existence proof must identify the cycle and an escaping start and show that every positive start eventually meets one of those two orbits. Finding examples of both behaviors, or seeing no others in a finite search, does not establish the exact counts. This is a project target, not a claim that such a triple is known or that the problem is open in the literature.
 
+The [additive mechanism conjecture](docs/additive.md) asks whether finitely many nonzero escaping tails require a translation after grouping steps. Any (1,1) example must have an escaping orbit whose branch choices are never eventually periodic. The general conjecture remains unresolved. The Atlas also searches for expanding returns involving divisions and checks successful certificates in Lean.
+
 ## Proof submission status
 
 The [v1 claim contract](docs/public-submissions-v1.md) is available for review. **Public proof intake is closed.** The ordinary PR build runs repository code. An isolated verifier and a separate launch decision are still required.
@@ -36,7 +38,9 @@ The repository pins Lean in `lean-toolchain` and uses no external Lake packages.
 - `(1,3,2)`: exactly two positive cycles. Lean checks both cycles and that every positive start reaches one of them.
 - `(2,1,3)` and `(3,1,4)`: Lean verifies the exact pair (1,∞) in both cases.
 - `(3,1,k)` for every k > 2: infinitely many escaping tails. At k = 2, Lean proves the equivalence between the classical conjecture and the exact pair (1,0). The conjecture remains open.
+- `(2,8,4)`: Lean verifies (0,3). Each odd n advances to n+6 in three steps. The same three branches at (6,8,4) give 9n+14 and infinitely many escaping tails.
 - `(2,4,2)`: Lean checks that every positive odd orbit escapes. Lean verifies the exact pair (0,1), including coverage of every positive start.
+- Residue-tree certificates: Lean checks exact pairs for 148 further grid cells, including `(2,8,10) = (3,∞)` and `(2,8,8) = (3,0)`. Every class of starts either reaches a trapped residue or descends below a bound, and a finite check below the bound finds all cycles. See [the method](docs/descent-tree.md).
 - `(2,-2,2)`: the separate signed-offset example has strict two-step descent. It is outside the atlas grid.
 
 See the [residue proof, grid counts and written extensions](docs/residue-escape.md) and the [worked examples and definitions](docs/behavior.md). The classical cycle through 1 answers a cycle-existence question, not the classical conjecture that all starts reach it.
