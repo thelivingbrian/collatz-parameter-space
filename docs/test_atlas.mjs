@@ -1,0 +1,76 @@
+// Run on the published artifact, using only the Node standard library.
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {Script, runInNewContext} from "node:vm";
+
+const html = readFileSync("_site/index.html", "utf8");
+const {cells, links} = JSON.parse(html.split('id="registry">')[1].split("</script>")[0]);
+const script = html.split("<script>")[1].split("</script>")[0];
+new Script(script); // syntax-check all inline JavaScript
+
+const rows = new Map(cells.map(row => [[row.a,row.b,row.k].join(), row]));
+assert.equal(rows.size, cells.length);
+for(let a=1; a<=11; a++) for(let b=0; b<=10; b++) for(let k=2; k<=10; k++){
+  const row = rows.get([a,b,k].join());
+  assert.ok(row);
+  const counts = row.counts;
+  if(["verified","partial"].includes(counts?.status)) assert.ok(links[counts.source]);
+  if(counts?.status==="partial") assert.notEqual(counts.c==null,counts.e==null);
+  else if(counts) assert.ok(counts.c!=null && counts.e!=null);
+  if(counts?.status==="conjectured") assert.equal(counts.implied, null);
+  for(const field of ["cycle","escape","periodic","odd"]){
+    const answer = row[field];
+    if(!answer) continue;
+    assert.ok(links[answer.source]);
+    const implied = counts?.implied?.[field];
+    if(implied!=null) assert.equal(answer.yes, implied, [a,b,k,field].join());
+  }
+  if(a===k && b===0){
+    assert.equal(counts.status, "verified");
+    assert.equal(counts.source, "diagonal_behavior");
+    assert.deepEqual([counts.c,counts.e], ["∞","0"]);
+    assert.deepEqual([row.cycle.yes,row.escape.yes,row.periodic.yes,row.odd.yes],
+                     [true,false,true,false]);
+  }
+}
+for(const [id,c,e] of [["1,3,2","2","0"],["1,10,6","2","5"],["2,4,2","0","1"],
+                        ["2,1,3","1","∞"],["1,0,8","∞","0"],["3,0,4","0","∞"]]){
+  const pair = rows.get(id).counts;
+  assert.deepEqual([pair.c,pair.e], [c,e]);
+}
+const finite = rows.get("2,4,2").counts;
+assert.equal(finite.status,"verified");
+assert.equal(finite.source,"two_four_exact_counts");
+assert.deepEqual(finite.implied,{cycle:false,escape:true,periodic:false,odd:true});
+
+// Test the actual browser helpers even before a partial claim enters the grid.
+const {parseCount,countsLabel,matchesCount}=runInNewContext(
+  script.slice(script.indexOf("const parseCount="),script.indexOf("for(const cell of cells)")) +
+  "\n({parseCount,countsLabel,matchesCount})");
+assert.equal(parseCount(null),null);
+assert.equal(parseCount("0"),0);
+assert.equal(countsLabel(null),"?");
+const partial={c:null,e:parseCount("∞"),status:"partial"};
+assert.equal(matchesCount(partial,"","Infinity","partial"),true);
+assert.equal(matchesCount(partial,"0","Infinity",""),false);
+assert.equal(matchesCount(partial,"","","proven"),false);
+assert.equal(matchesCount(partial,"","","verified"),false);
+assert.equal(matchesCount({c:1,e:null,status:"partial"},"1","0",""),false);
+
+const classical = rows.get("3,1,2");
+assert.equal(classical.counts.status, "conjectured");
+assert.equal(classical.cycle.yes, true);
+assert.equal(classical.periodic, null);
+assert.equal(rows.get("5,2,2").odd.yes, true);
+
+// Exercise the same integer arithmetic that produces the SVG.
+const trace = runInNewContext(script.slice(script.indexOf("function orbitTrace("),
+  script.indexOf("const chart=")) + "\norbitTrace");
+const orbit = trace(7n,128,classical);
+assert.equal(orbit.repeat,14);
+assert.deepEqual([...orbit.values.slice(-4)], [4n,2n,1n,4n]);
+assert.equal(trace(9n,32,rows.get("1,0,2")).repeat,0);
+const growth = trace(1n,1024,rows.get("11,0,2"));
+assert.equal(growth.repeat,null);
+assert.equal(growth.values.at(-1),11n**1024n);
+console.log("Checked", rows.size, "atlas cells and browser orbit arithmetic.");

@@ -1,4 +1,4 @@
-import CollatzParameterSpace.Behavior
+import CollatzParameterSpace.Diagonal
 
 namespace CollatzParameterSpace.SubmissionSpecV1
 open CollatzParameterSpace
@@ -37,6 +37,49 @@ def HasExactCounts (a b k c e : Nat) : Prop :=
 /-- The project target. This definition asserts no result by itself. -/
 def ExistsOneOne : Prop :=
   ∃ a b k : Nat, HasExactCounts a b k 1 1
+
+/-- Count components by an infinite family of mutually disjoint forward orbits.
+Positive starts form a countable set, so an injection suffices. -/
+def InfinitelyMany (a b k : Nat) (qualifies : Nat → Prop) : Prop :=
+  ∃ f : Nat → Nat, (∀ i, qualifies (f i)) ∧
+    ∀ i j, Meets a b k (f i) (f j) → i = j
+
+def InfiniteCycles (a b k : Nat) : Prop :=
+  InfinitelyMany a b k (PeriodicStart a b k)
+
+def InfiniteEscape (a b k : Nat) : Prop :=
+  InfinitelyMany a b k (fun n => 0 < n ∧ Escapes a b k n)
+
+def UniqueCycle (a b k : Nat) : Prop :=
+  ∃ x, PeriodicStart a b k x ∧ ∀ n, PeriodicStart a b k n → Meets a b k n x
+
+def NoEscape (a b k : Nat) : Prop :=
+  ∀ n, 0 < n → ¬ Escapes a b k n
+
+/-- Metadata for a claim about one triple. Only finite pairs take count arguments. -/
+inductive Claim where
+  | exactFinitePair (c e : Nat)
+  | infiniteCycles
+  | infiniteEscape
+  | uniqueCycle
+  | noEscape
+
+/-- The verifier supplies the triple and claim. The global no-one-one target is
+`¬ ExistsOneOne` and takes no parameters. -/
+def Claim.statement (a b k : Nat) : Claim → Prop
+  | .exactFinitePair c e => HasExactCounts a b k c e
+  | .infiniteCycles => 1 ≤ a ∧ 2 ≤ k ∧ InfiniteCycles a b k
+  | .infiniteEscape => 1 ≤ a ∧ 2 ≤ k ∧ InfiniteEscape a b k
+  | .uniqueCycle => 1 ≤ a ∧ 2 ≤ k ∧ UniqueCycle a b k
+  | .noEscape => 1 ≤ a ∧ 2 ≤ k ∧ NoEscape a b k
+
+/-- Reuse the existing diagonal certificate for both independent claims. -/
+theorem diagonal_claims {k : Nat} (hk : 2 ≤ k) :
+    Claim.statement k 0 k .infiniteCycles ∧ Claim.statement k 0 k .noEscape := by
+  obtain ⟨⟨f, hf, disjoint⟩, bounded⟩ := diagonal_behavior hk
+  refine ⟨⟨by omega, hk, f, hf, ?_⟩, ⟨by omega, hk, bounded⟩⟩
+  rintro i j ⟨s, t, h⟩
+  exact disjoint i j s t h
 
 private theorem two_four_reaches_odd (n : Nat) (hn : 0 < n) :
     ∃ t m, m % 2 = 1 ∧ orbit 2 4 2 n t = m := by

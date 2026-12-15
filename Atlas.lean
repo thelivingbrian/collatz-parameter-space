@@ -1,0 +1,166 @@
+import CollatzParameterSpace
+
+open Lean CollatzParameterSpace CollatzParameterSpace.SubmissionSpecV1
+
+namespace Atlas
+
+-- Each badge requires evidence at the parameters of the cell being exported.
+structure Answer (p : Prop) where
+  yes : Bool
+  proof : if yes then p else ¬ p
+  source : Name
+
+-- Each count, including a single known coordinate, requires evidence at this cell.
+inductive CountEvidence (a b k : Nat) where
+  | claim (kind : Claim) (proof : Claim.statement a b k kind) (source : Name)
+  | infiniteCycles (proof : InfinitelyManyCyclesNoEscape a b k) (source : Name)
+
+structure Checked (a b k : Nat) where
+  counts : Option (CountEvidence a b k) := none
+  cycle : Option (Answer (∃ n, PeriodicStart a b k n)) := none
+  escape : Option (Answer (∃ n, 0 < n ∧ Escapes a b k n)) := none
+  periodic : Option (Answer (∀ n, 0 < n → ∃ t, PeriodicStart a b k (orbit a b k n t))) := none
+  odd : Option (Answer (∀ n, n % 2 = 1 → Escapes a b k n)) := none
+
+variable {a b k : Nat}
+
+def loopOne (h : PeriodicStart a b k 1) (src : Name) : Checked a b k where
+  cycle := some ⟨true, ⟨1, h⟩, src⟩
+  odd := some ⟨false, fun all => periodicStart_not_escapes _ _ _ _ h (all 1 rfl), src⟩
+
+def withEscape (r : Checked a b k) (n : Nat) (hn : 0 < n) (h : Escapes a b k n)
+    (src : Name) : Checked a b k :=
+  { r with
+    escape := some ⟨true, ⟨n, hn, h⟩, src⟩
+    periodic := some ⟨false, by
+      intro all
+      obtain ⟨t, ht⟩ := all n hn
+      exact eventually_periodic_not_escapes _ _ _ _ _ ht h, src⟩ }
+
+def oddGrowth (h : ∀ n, n % 2 = 1 → Escapes a b k n) (src : Name) : Checked a b k :=
+  withEscape { odd := some ⟨true, h, src⟩ } 1 (by decide) (h 1 rfl) src
+
+def withCoverage (r : Checked a b k)
+    (h : ∀ n, 0 < n → ∃ t, PeriodicStart a b k (orbit a b k n t))
+    (src : Name) : Checked a b k :=
+  { r with
+    periodic := some ⟨true, h, src⟩
+    escape := some ⟨false, by
+      rintro ⟨n, hn, he⟩
+      obtain ⟨t, ht⟩ := h n hn
+      exact eventually_periodic_not_escapes _ _ _ _ _ ht he, src⟩ }
+
+def checked : (a b k : Nat) → Checked a b k
+  | 1, 0, k =>
+    if hk : 2 ≤ k then loopOne (identity_periodic k hk) ``identity_periodic else {}
+  | 3, 1, 2 => loopOne classical_periodic ``classical_periodic
+  | 1, 3, 2 => withCoverage (loopOne one_three_periodic_one ``one_three_periodic_one)
+      one_three_all_eventually_periodic ``one_three_all_eventually_periodic
+  | 2, 1, 3 => withEscape (loopOne two_one_three_periodic ``two_one_three_periodic)
+      2 (by decide) (two_one_three_escape 2 rfl) ``two_one_three_escape
+  | 2, 4, 2 =>
+    { oddGrowth two_four_odd_escape ``two_four_odd_escape with
+      counts := some (.claim (.exactFinitePair 0 1) two_four_exact_counts ``two_four_exact_counts) }
+  | a, b, k =>
+    if hd : a = k ∧ b = 0 ∧ 2 ≤ k then by
+      obtain ⟨rfl, rfl, hk⟩ := hd
+      have h : PeriodicStart a 0 a 1 :=
+        diagonal_periodic hk (by rw [Nat.mod_eq_of_lt hk]; decide)
+      exact { withCoverage (loopOne h ``diagonal_periodic)
+          (diagonal_reaches_cycle hk) ``diagonal_reaches_cycle with
+        counts := some (.infiniteCycles (diagonal_behavior hk) ``diagonal_behavior) }
+    else if hp : k = 2 ∧ 1 ≤ a ∧ (a+b) % 2 = 1 ∧ (1 < a ∨ 0 < b) then by
+      obtain ⟨rfl, ha, hab, hg⟩ := hp
+      exact oddGrowth (fun n hn => odd_orbit_diverges_of_sum_odd a b n ha hab hn hg)
+        ``odd_orbit_diverges_of_sum_odd
+    else {}
+
+-- Executable calculations from docs/behavior.md. These are never marked checked.
+def additiveCycles (b k g : Nat) : Nat := Id.run do
+  let limit := (k / g - 1) * b / (k - 1)
+  let mut seen := #[]
+  let mut cycles := 0
+  for start in [1:limit+1] do
+    let mut path := #[]
+    let mut n := start
+    for _ in [0:limit+1] do
+      if path.contains n then
+        cycles := cycles + 1
+        break
+      if seen.contains n || n % g != 0 then break
+      path := path.push n
+      for _ in [0:k/g] do
+        if n % k == 0 then break
+        n := n + b
+      n := n / k
+    seen := seen ++ path
+  return cycles
+
+def pair (c e : String) (status note : String) : Json :=
+  -- Count implications use the dichotomy in docs/behavior.md. Keep them
+  -- separate from proof-bearing answers, and never infer from a conjecture.
+  let implications := if status == "conjectured" then Json.null else
+    Json.mkObj [("cycle", toJson (c != "0")), ("escape", toJson (e != "0")),
+      ("periodic", toJson (e == "0")),
+      ("odd", if c == "0" then toJson true else if e == "0" then toJson false else Json.null)]
+  Json.mkObj [("c", toJson c), ("e", toJson e), ("status", toJson status),
+    ("proof", toJson note), ("implied", implications)]
+
+def literature (a b k : Nat) : Json :=
+  if a = 1 ∧ b = 0 then
+    pair "∞" "0" "documented" "Every nonmultiple is fixed. Division takes every other start to one."
+  else if a = 1 then
+    let g := Nat.gcd b k
+    pair (toString (additiveCycles b k g)) (toString (b - b/g)) "documented"
+      "The finite return map counts cycles. Residues modulo b outside the multiples of gcd(b,k) give the escaping tails."
+  else if (b = 0 ∧ Nat.gcd a k = 1) ∨ (k = 2 ∧ (a+b)%2 = 1) then
+    pair "0" "∞" "documented" "Nonmultiples stay in the affine branch and grow exponentially. Finitely many tails cannot cover them."
+  else if a = 2 ∧ b = 1 ∧ k = 3 then
+    pair "1" "∞" "documented" "Residue 2 escapes. Residue 1 contracts after two steps except at 1."
+  else if a = 3 ∧ b = 1 ∧ k = 2 then
+    pair "1" "0" "conjectured" "The cycle through 1 is verified. Whether every positive start reaches it remains open."
+  else Json.null
+
+-- Unknown coordinates and unanswered questions are JSON null, never zero.
+def partialCount (c e : Option String) (note : String) : Json :=
+  let implied := Json.mkObj [
+    ("cycle", toJson (c.map (· != "0"))), ("escape", toJson (e.map (· != "0"))),
+    ("periodic", toJson (e.map (· == "0"))),
+    ("odd", if e == some "0" then toJson false else Json.null)]
+  Json.mkObj [("c", toJson c), ("e", toJson e), ("status", "partial"),
+    ("proof", note), ("implied", implied)]
+
+def countResult (kind : Claim) : Json :=
+  match kind with
+  | .exactFinitePair c e => pair (toString c) (toString e) "verified"
+      "Distinct cycle and escape representatives cover every positive start."
+  | .infiniteCycles => partialCount (some "∞") none "Infinitely many disjoint positive cycles."
+  | .uniqueCycle => partialCount (some "1") none "Every periodic start belongs to one known cycle."
+  | .infiniteEscape => partialCount none (some "∞") "Infinitely many disjoint escaping tails."
+  | .noEscape => partialCount none (some "0") "No positive start escapes."
+
+def answer {p : Prop} (item : Option (Answer p)) : Json :=
+  match item with
+  | none => Json.null
+  | some h => Json.mkObj [("yes", toJson h.yes), ("source", toJson h.source.getString!)]
+
+def cell (a b k : Nat) : Json :=
+  let r := checked a b k
+  let counts := match r.counts with
+    | some (.claim kind _ src) => (countResult kind).setObjVal! "source" (toJson src.getString!)
+    | none => literature a b k
+    | some (.infiniteCycles _ src) => (pair "∞" "0" "verified"
+        "Division reaches a nonmultiple m. Each pair m and km forms a cycle. Taking m = ki + 1 gives infinitely many disjoint cycles.").setObjVal! "source" (toJson src.getString!)
+  Json.mkObj [("a", toJson a), ("b", toJson b), ("k", toJson k), ("counts", counts),
+    ("cycle", answer r.cycle), ("escape", answer r.escape),
+    ("periodic", answer r.periodic), ("odd", answer r.odd)]
+
+end Atlas
+
+def main : IO Unit := do
+  let mut cells := #[]
+  for k in [2:11] do
+    for a in [1:12] do
+      for b in [0:11] do
+        cells := cells.push (Atlas.cell a b k)
+  IO.println (Lean.toJson cells).compress

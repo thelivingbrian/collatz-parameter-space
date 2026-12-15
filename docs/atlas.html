@@ -5,54 +5,182 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Collatz Proof Atlas</title>
 <style>
-:root{color-scheme:light;--ink:#17303c;--muted:#4c626d;--paper:#f5f8f7;--line:#d9e3e1;--accent:#0b6657;--proof:#c4ebdb;--counter:#fbd3c9;--reported:#cce0fa;--timeout:#f9e7b1;--error:#ead9f6;--none:#ecf1f2}
-*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
-main{max-width:1100px;margin:auto;padding:clamp(16px,4vw,48px)}header{border-bottom:1px solid var(--line);padding-bottom:1.25rem;margin-bottom:1.35rem}
-.overline{color:var(--accent);text-transform:uppercase;font-weight:700;letter-spacing:.13em;font-size:.75rem}h1,h2,p{margin:0 0 .6rem}h1{font-size:clamp(2rem,5vw,3.6rem);line-height:1.08;letter-spacing:-.045em}h2{font-size:1.12rem}.muted,caption{color:var(--muted)}code{font-size:.9em}.toolbar,.legend{display:flex;align-items:center;gap:.55rem .9rem;flex-wrap:wrap}
-.toolbar{margin-bottom:1rem}.toolbar label{font-weight:650}button,select,.link-button{font:inherit;color:inherit}select,.link-button{background:#fff;border:1px solid #a9bfbd;border-radius:.42rem;padding:.28rem .6rem}.link-button{cursor:pointer;text-decoration:none}
-.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(230px,1fr);gap:1rem}.panel{background:#fff;border:1px solid var(--line);border-radius:.75rem;padding:clamp(10px,2vw,20px);min-width:0}.scroll{overflow-x:auto}table{border-spacing:3px;width:100%;min-width:332px;text-align:center}caption{text-align:left;padding-bottom:.45rem;font-size:.87rem}th{font-weight:600;font-size:.78rem}td,th{padding:0}.cell{width:100%;height:2rem;border:1px solid transparent;border-radius:.28rem;cursor:pointer;color:#122d38;font-weight:720;font-size:.82rem}
-.cell[aria-pressed=true]{border:2px solid var(--ink)}:focus-visible{outline:3px solid #1766ac;outline-offset:2px}.known{background:var(--proof)}.refuted{background:var(--counter)}.reported{background:var(--reported)}.timeout{background:var(--timeout)}.error{background:var(--error)}.none{background:var(--none)}.legend{font-size:.78rem;margin-top:.65rem}.mark{display:inline-grid;place-items:center;min-width:1.3rem;height:1.3rem;border-radius:.23rem;font-weight:700}
-#summary,#import-status{font-size:.86rem;margin:.65rem 0 0}#details{overflow-wrap:anywhere}#attempts{padding-left:1.2rem}#attempts li{margin-bottom:.5rem}.notice{margin-top:1rem;font-size:.88rem}#import-status[data-error]{color:#9e2b1d}
-@media(max-width:730px){.layout{grid-template-columns:1fr}.cell{height:2.15rem}}
+:root{--ink:#162b43;--sub:#51657a;--line:#dbe3eb;--teal:#006d62;--blue:#23528b;--paper:#f5f7fa}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 system-ui,sans-serif}
+main{max-width:1320px;margin:auto;padding:22px 3vw}
+header,.row,.toolbar,.legend,summary,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,.row{justify-content:space-between}
+header{margin-bottom:22px}
+h1,h2,h3,p{margin:0}
+h1{font-size:23px;letter-spacing:-.05em;display:flex;align-items:center;gap:10px}
+h2{font-size:18px;letter-spacing:-.03em}
+h3{font-size:14px;margin:14px 0 6px}
+a{color:var(--teal);text-underline-offset:3px}
+nav a,summary{font-weight:600;text-decoration:none;color:var(--sub);cursor:pointer}
+nav a:hover,summary:hover{color:var(--teal)}
+summary:before{content:"+";font-size:16px}
+details[open]>summary:before{content:"−"}
+details>div{padding:14px 0 0}
+details p{margin:8px 0}
+button,input,select,.link-button{color:inherit;font:inherit;border:1px solid #ccd6e0;border-radius:7px;background:white;padding:6px 10px;max-width:100%}
+button,select,.link-button{cursor:pointer;font-weight:550}
+button:hover,select:hover,.link-button:hover{border-color:var(--teal)}
+:focus-visible{outline:3px solid #3972c9;outline-offset:2px}
+.layout{display:grid;grid-template-columns:minmax(0,1.48fr) minmax(390px,1fr);gap:18px;align-items:start}
+.panel{min-width:0;background:white;border:1px solid var(--line);padding:20px;border-radius:16px;box-shadow:0 3px 8px #172f4605}
+.tools{margin-bottom:14px;padding:12px 18px}
+.tools summary{width:fit-content}
+.toolbar{gap:8px}
+#count-results{max-height:170px;overflow:auto;list-style:none;padding:0;display:flex;gap:5px;flex-wrap:wrap;margin:0}
+#count-results [aria-pressed=true]{background:#d5eee8}
+.muted,.legend,footer,label{color:var(--sub);font-size:13px}
+#claim{margin-top:10px}
+.map{display:grid;grid-template-columns:48px minmax(0,1fr);gap:10px;margin:12px 0}
+.rail{contain:size;display:flex;flex-direction:column;text-align:center;align-items:center;background:#eff5f6;border-radius:10px;padding:8px 0 18px;gap:6px;color:var(--teal)}
+.rail output{font-weight:750;font-size:15px}
+.track{flex:1;min-height:0;display:flex;gap:1px}
+#slice{writing-mode:vertical-lr;direction:rtl;width:20px;height:100%;min-height:0;margin:0;padding:0;cursor:ns-resize;accent-color:var(--teal)}
+#ticks{display:flex;flex-direction:column-reverse;justify-content:space-between;font:12px/16px monospace}
+#ticks b{color:white;background:var(--teal);border-radius:4px}
+.scroll{overflow:auto}
+table{border-spacing:3px;width:100%;table-layout:fixed;min-width:457px}
+caption{text-align:left;color:var(--sub);font-size:12px;padding:0 4px}
+td,th{padding:0}
+th{font-size:12px;color:var(--sub);font-weight:550}
+th:first-child{width:30px}
+.cell{display:block;width:100%;height:clamp(32px,3.05vw,45px);border:0;border-radius:6px;padding:0;font:600 clamp(12px,1.05vw,15px) system-ui;font-variant-numeric:tabular-nums}
+.cell:hover{box-shadow:inset 0 0 0 2px #628396}
+.cell[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink),inset 0 0 0 4px #fff}
+.cell:focus-visible{outline-offset:-2px}
+.partial{background:#e9e2fa;color:#4b2873}
+.verified,.known{background:#007568;color:white}
+.documented,.derivedYes,.reported{background:#dbeafd;color:#184c89}
+.conjectured,.timeout{background:#ffe5ae;color:#804600}
+.unevaluated,.none{background:#eef2f6;color:#63778b}
+.refuted,.derivedNo{background:#ffded7;color:#922e25}
+.error{background:#ebddff;color:#5c249b}
+.legend{gap:6px 14px;margin:14px 0 6px}
+.mark,.badge{display:inline-block;vertical-align:middle;border-radius:4px;text-align:center;font-weight:650}
+.mark{min-width:14px;min-height:14px;margin-right:3px}
+.badge{padding:3px 8px;font-size:12px}
+#detail-title{font:600 clamp(18px,1.6vw,24px) Georgia,serif}
+#rule{margin-top:8px}
+.plot{border-block:1px solid var(--line);margin:16px 0;padding:14px 0}
+.plot h3{margin:0;font-size:16px}
+.plot label{display:flex;align-items:center;gap:4px}
+.plot input{width:94px;color:var(--ink)}
+.plot .toolbar{margin:12px 0 4px;gap:10px}
+#chart{display:block;width:100%;touch-action:pan-y;cursor:crosshair;color:var(--teal)}
+#readout{display:block;overflow-wrap:anywhere;max-height:72px;overflow:auto;font:600 13px/1.5 monospace;color:var(--teal);min-height:20px}
+#detail-text p{margin:6px 0}
+#detail-text ul{padding:0;margin:0;list-style:none}
+#detail-text li{padding:6px 0;border-bottom:1px solid var(--line)}
+#details{overflow-wrap:anywhere}
+#attempts:empty{display:none}
+footer{margin:16px 0}
+footer details{margin:10px 0}
+[data-error]{color:#922e25}
+@media(max-width:1000px){.layout{grid-template-columns:1fr}.cell{height:36px}.panel{padding:14px}main{max-width:800px}}
+@media(max-width:600px){
+main{padding:12px 7px}header{margin:4px 6px 14px}h1{font-size:20px}
+.panel{padding:10px}.map{grid-template-columns:36px minmax(0,1fr);gap:2px}
+table{border-spacing:2px;min-width:302px}th:first-child{width:21px}
+.cell{height:29px;font-size:10px;border-radius:4px}
+.rail output{font-size:12px}.rail{padding-top:4px}#ticks{font-size:10px}
+.legend{font-size:11px;gap:6px}.row{gap:6px}select{font-size:13px;padding:5px}
+}
 </style>
 </head>
 <body>
 <main>
 <header>
-<p class="overline">Proof-search experiment</p>
-<h1>Collatz Proof Atlas</h1>
-<p>Explore which orbits cycle, which escape, and what we can prove about all starts.</p>
-<p class="muted">The map divides by <code>k</code> when divisible; otherwise it applies <code>a*n+b</code>. A timeout is a result about a search budget, not a proof about the map.</p>
+<h1><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+<rect width="34" height="34" rx="10" fill="#006d62"/>
+<path d="M5 23L11 14L16 20L23 7L29 16" stroke="white" fill="none" stroke-width="2"/>
+<circle cx="23" cy="7" r="3" fill="#fac372"/></svg>Collatz Proof Atlas</h1>
+<nav><a href="#guide" id="help">How to read</a><a href="https://github.com/thelivingbrian/collatz-parameter-space">GitHub</a></nav>
 </header>
-<div class="toolbar">
-<label for="claim">Question</label><select id="claim"></select>
-<label for="slice">Modulus k</label><select id="slice"></select>
-<label class="link-button" for="upload">Run log (JSON)</label><input type="file" id="upload" accept=".json,application/json">
-<button type="button" id="reset" class="link-button" hidden>Clear log</button>
-<a class="link-button" id="template" download="collatz-run-template.json">Get log template</a>
-</div>
+<details class="panel tools" id="search">
+<summary>Find by orbit counts (c, e)</summary>
+<div>
+<p class="muted">Search all slices by cycles up to rotation (c) and escaping tails up to eventual meeting (e).</p>
+<form class="toolbar" id="count-form">
+<label for="cycles">Cycles</label><select id="cycles"></select>
+<label for="escapes">Tails</label><select id="escapes"></select>
+<label for="proof-filter">Status</label><select id="proof-filter">
+<option value="proven">All proven pairs</option><option value="verified">Lean verified</option>
+<option value="partial">Partial (Lean)</option>
+<option value="documented">Written proof</option><option value="conjectured">Conjectured</option><option value="">Any</option></select>
+<button type="submit">Search</button>
+</form>
+<p id="count-summary" class="muted" role="status"></p>
+<ul id="count-results" aria-label="Matching triples"></ul>
+</div></details>
 <div class="layout">
 <section class="panel" aria-labelledby="map-title">
-<h2 id="map-title">Parameter slice</h2>
-<div class="scroll"><table id="grid"><caption>Columns: multiplier a · Rows: offset b. Use arrow keys to explore.</caption><thead></thead><tbody></tbody></table></div>
-<div class="legend" aria-label="Legend">
-<span><span class="mark known">✓</span> Lean baseline</span>
-<span><span class="mark refuted">×</span> Lean counterexample</span>
-<span><span class="mark reported">R</span> Reported result</span>
+<div class="row"><h2 id="map-title">Parameter space</h2>
+<select id="view" aria-label="Color by"><option value="counts">Orbit counts</option><option value="claims">Proof questions</option></select></div>
+<div id="question-control" hidden><select id="claim" aria-label="Question"></select></div>
+<div class="map">
+<div class="rail"><output id="modulus" for="slice"></output>
+<span class="track"><input id="slice" type="range" aria-label="Modulus k" min="2" step="1"><span id="ticks" aria-hidden="true"></span></span></div>
+<div class="scroll"><table id="grid"><caption>Multiplier a → &nbsp; Offset b ↓ &nbsp; · &nbsp; Select a cell to plot</caption><thead></thead><tbody></tbody></table></div>
+</div>
+<div id="count-legend" class="legend">
+<span><i class="mark verified"></i> Lean verified</span>
+<span><i class="mark partial"></i> Partial (Lean)</span>
+<span><i class="mark documented"></i> Written proof</span>
+<span><i class="mark conjectured"></i> Conjectured</span>
+<span><i class="mark unevaluated"></i> Unknown</span>
+</div>
+<div id="claim-legend" class="legend" aria-label="Proof-search legend" hidden>
+<span><span class="mark known">✓</span> Lean-verified yes</span>
+<span><span class="mark refuted">×</span> Lean-verified no</span>
+<span><span class="mark derivedYes">Y</span> Yes, from count proof</span>
+<span><span class="mark derivedNo">N</span> No, from count proof</span>
+<span><span class="mark reported">R</span> Reported by imported log</span>
 <span><span class="mark timeout">T</span> Budget exhausted</span>
 <span><span class="mark error">!</span> Run error</span>
-<span><span class="mark none">·</span> Not searched</span>
+<span><span class="mark none">·</span> No recorded result for this question</span>
 </div>
 <p id="summary" class="muted" aria-live="polite"></p>
 </section>
 <section class="panel" id="details" aria-labelledby="detail-title">
-<h2 id="detail-title"></h2><div id="detail-text" aria-live="polite"></div><ol id="attempts"></ol>
+<div class="row"><h2 id="detail-title" aria-live="polite"></h2><span id="badge"></span></div>
+<p id="rule" class="muted"></p>
+<div class="plot">
+<div class="row"><h3>Orbit explorer</h3>
+<select id="scale" aria-label="Vertical scale"><option value="auto">Auto scale</option><option value="linear">Linear</option><option value="log">Logarithmic</option></select></div>
+<div class="toolbar">
+<label>Start n <input id="start" type="number" inputmode="numeric" min="1" max="999999999999" value="7"></label>
+<label>Step limit <select id="steps"><option>32</option><option selected>128</option><option>512</option><option>1024</option></select></label>
+</div>
+<svg id="chart" viewBox="0 0 420 218" role="slider" aria-label="Inspect orbit by step" tabindex="0" aria-valuemin="0"></svg>
+<output id="readout"></output>
+<p id="trace" class="muted"></p>
+</div>
+<div id="detail-text"></div><ol id="attempts"></ol>
 </section>
 </div>
-<p class="notice muted">The built-in cells use checked Lean results, not simulations. Imported results are run-log claims; this viewer does not validate proofs. Files stay in your browser and aren’t saved on reload.</p>
+<footer>
+<details id="guide"><summary>How to read the atlas</summary>
+<p>B(a, b, k) = (c, e) counts positive cycles up to rotation and escaping tails up to eventual meeting. ∞ means countably infinite. A ? inside a pair marks a missing count. Choose Partial (Lean) in the search and leave the missing count set to Any. A dot means no result is recorded. Select a cell or use the arrow keys, then hover over the plot or use its arrow keys to inspect each step.</p>
+<p>Lean checks the registered proofs during the build. A written proof establishes counts outside the formal registry. The proof questions distinguish individual Lean results from answers inferred from counts. A plot shows one finite run and cannot establish escape.</p>
+</details>
+<details><summary>Import a proof-search log</summary>
+<div class="toolbar">
+<label for="upload">Run log (JSON)</label><input type="file" id="upload" accept=".json,application/json">
+<button type="button" id="reset" hidden>Clear log</button>
+<a id="template" download="collatz-run-template.json">Get log template</a>
+</div>
+<p>Logs stay in your browser until reload. Reported attempts are unverified and never change orbit counts.</p>
 <p id="import-status" role="status"></p>
-<p class="notice"><a href="https://github.com/thelivingbrian/collatz-parameter-space">Project source and benchmark protocol on GitHub</a></p>
+</details>
+</footer>
 </main>
+<script type="application/json" id="registry"><!-- ATLAS_DATA --></script>
 <script>
 "use strict";
 const ALL_ODD = "all-positive-odd-starts-diverge";
@@ -65,51 +193,70 @@ const claims = {
   [ALL_PERIODIC]:"Does every positive start reach a cycle?",
   [ALL_ODD]:"Does every positive odd start escape?"
 };
-let selectedClaim = CYCLE;
-const A = 11, B = 10, K = 10;
+let selectedClaim = CYCLE, selectedView = "counts";
 const MAX_RECORDS = 5000, MAX_FILE_BYTES = 2_000_000;
 const outcomes = new Set(["proof", "counterexample", "budget-exhausted", "error"]);
 const states = {
-  known:["✓","Lean baseline"],refuted:["×","Lean counterexample"],
+  known:["✓","Lean-verified yes"],refuted:["×","Lean-verified no"],
   reported:["R","Reported result"],timeout:["T","Budget exhausted"],
-  error:["!","Run error"],none:["·","Not searched"]
+  error:["!","Run error"],none:["·","No recorded result for this question"],
+  derivedYes:["Y","Yes, from count proof"],derivedNo:["N","No, from count proof"]
 };
 const byId = id => document.getElementById(id);
 const node = (tag, text) => { const e=document.createElement(tag); if(text!==undefined)e.textContent=text; return e; };
 const key = (a,b,k) => [a,b,k].join("/");
+const raw=byId("registry").textContent;
+if(!raw.startsWith("{")){
+  byId("map-title").textContent="Run python3 docs/build_atlas.py and open _site/index.html.";
+  throw new Error("Atlas data has not been built");
+}
+const {cells,links}=JSON.parse(raw);
+const A=Math.max(...cells.map(x=>x.a)), B=Math.max(...cells.map(x=>x.b)), K=Math.max(...cells.map(x=>x.k));
+const countStates = {
+  verified:["✓","Lean verified"],partial:["?","Partial (Lean)"],documented:["✓","Written proof"],
+  conjectured:["?","Conjectured"],unevaluated:["·","Unknown"]
+};
+const fields = {[CYCLE]:"cycle",[ALL_ODD]:"odd",[ESCAPE]:"escape",[ALL_PERIODIC]:"periodic"};
+const countCatalog=new Map(), registry=new Map();
+const parseCount=s=>s==null ? null : s==="∞" ? Infinity : Number(s);
+const countsLabel=n=>n==null ? "?" : n===Infinity ? "∞" : String(n);
+function matchesCount(x,c,e,proof){
+  return (!c || c===String(x.c)) && (!e || e===String(x.e)) &&
+    (!proof || proof===x.status || (proof==="proven" && ["verified","documented"].includes(x.status)));
+}
+for(const cell of cells){
+  const {a,b,k,counts}=cell, id=key(a,b,k);
+  registry.set(id,cell);
+  if(counts)countCatalog.set(id,{a,b,k,...counts,c:parseCount(counts.c),e:parseCount(counts.e)});
+}
+function baseline(a,b,k,claim){
+  const check=registry.get(key(a,b,k))[fields[claim]];
+  return check && {state:check.yes?"known":"refuted",source:check.source};
+}
+function sourceLink(source){
+  const link=node("a",source+"");
+  link.href="https://github.com/thelivingbrian/collatz-parameter-space/blob/"+links[source];
+  return link;
+}
+byId("help").onclick=()=>{byId("guide").open=true;};
 const inRange = (x,lo,hi) => Number.isInteger(x) && x>=lo && x<=hi;
-const selection = {a:3,b:2,k:2};
+const selection = {a:3,b:1,k:2};
 let records = new Map(), runId = "", logClaim = "";
-const evidence = (state, text) => ({state, text});
-function baseline(a,b,k,claim = selectedClaim){
-  const id=key(a,b,k);
-  const identity=a===1 && b===0;
-  const parity=k===2 && (a+b)%2===1 && !identity;
-  const oddGrowth=parity || id==="2/4/2";
-  const growthText=parity
-    ? "Opposite-parity coefficients keep odd values odd and increase them at every step."
-    : "Every odd input n reaches n+2 in two steps, and the intermediate values also grow.";
-  const loops=identity ? "1 → 1." : ({
-    "3/1/2":"1 → 4 → 2 → 1.",
-    "1/3/2":"Two distinct cycles: 1 → 4 → 2 → 1 and 3 → 6 → 3.",
-    "2/1/3":"1 → 3 → 1."
-  })[id];
-  if(claim===CYCLE && loops) return evidence("known",loops);
-  if(claim===ALL_ODD && loops) return evidence("refuted","The odd start 1 is periodic. "+loops);
-  if(claim===ALL_ODD && oddGrowth) return evidence("known",growthText);
-  if(claim===ESCAPE && oddGrowth) return evidence("known","Start at 1. "+growthText);
-  if(claim===ESCAPE && id==="2/1/3") return evidence("known","Start at 2. Residue 2 mod 3 is invariant and increases at every step.");
-  if(claim===ESCAPE && id==="1/3/2") return evidence("refuted","Every positive start eventually reaches one of two checked cycles.");
-  if(claim===ALL_PERIODIC && id==="1/3/2") return evidence("known","Every positive start reaches 1 or 3, each on a different positive cycle.");
-  if(claim===ALL_PERIODIC && oddGrowth) return evidence("refuted","Start at 1. "+growthText);
-  if(claim===ALL_PERIODIC && id==="2/1/3") return evidence("refuted","Start at 2. Residue 2 mod 3 escapes.");
-  return null;
+function countAnswer(a,b,k,claim){
+  const entry=countCatalog.get(key(a,b,k));
+  const yes=entry?.implied?.[fields[claim]];
+  if(yes==null)return null;
+  return {state:yes?"derivedYes":"derivedNo",
+    text:"Implied by the known counts ("+[entry.c,entry.e].map(countsLabel).join(", ")+")."};
+}
+function questionAnswer(a,b,k,claim=selectedClaim){
+  return baseline(a,b,k,claim) || countAnswer(a,b,k,claim);
 }
 function attempts(a,b,k){
   return logClaim===selectedClaim ? (records.get(key(a,b,k)) || []) : [];
 }
 function status(a,b,k){
-  const checked=baseline(a,b,k);
+  const checked=questionAnswer(a,b,k);
   if(checked) return checked.state;
   const runs=attempts(a,b,k);
   if(runs.some(r=>r.outcome==="proof" || r.outcome==="counterexample"))return "reported";
@@ -138,27 +285,44 @@ function parseLog(raw){
 }
 function showDetails(){
   const {a,b,k}=selection;
-  byId("detail-title").textContent="(a, b, k) = ("+[a,b,k].join(", ")+")";
-  const s=status(a,b,k);
+  const entry=countCatalog.get(key(a,b,k));
+  const pair=entry?"("+[entry.c,entry.e].map(countsLabel).join(", ")+")":"?";
+  byId("detail-title").textContent="B("+[a,b,k].join(", ")+") = "+pair;
+  const badge=byId("badge"), kind=entry?.status || "unevaluated";
+  badge.className="badge "+kind;
+  badge.textContent=countStates[kind][1];
+  byId("rule").textContent="Divide by "+k+" when divisible. Otherwise use "+(a===1?"":a)+"n"+(b?" + "+b:"")+".";
+  drawOrbit();
   const box=byId("detail-text");
-  box.replaceChildren(node("p",states[s][1]));
-  const checked=baseline(a,b,k);
-  if(checked)box.append(node("p",checked.text));
-  if(s==="none")box.append(node("p","No checked or reported result for this question. Other questions can have different answers."));
-  if(key(a,b,k)==="3/1/2")box.append(node("p","Classical Collatz asks whether every positive start reaches the cycle through 1. A checked cycle witness does not answer that."));
-  if(key(a,b,k)==="1/3/2")box.append(node("p","Exact cycle count: 2, using the checked exhaustive reachability result."));
-  if(key(a,b,k)==="2/4/2")box.append(node("p","There is one escaping tail up to eventual meeting: odd starts advance by 2 every two steps, and even starts eventually become odd. See the worked argument in the repository."));
-  const other=Object.keys(claims).filter(c=>c!==selectedClaim && baseline(a,b,k,c));
-  if(other.length){
-    const related=node("ul");
-    for(const c of other){
-      const check=baseline(a,b,k,c);
-      related.append(node("li",claims[c]+" "+(check.state==="known"?"Yes. ":"No. ")+check.text));
-    }
-    box.append(node("h3","Other checked answers"),related);
+  box.replaceChildren();
+  if(selectedView==="claims"){
+    const s=status(a,b,k), answer=questionAnswer(a,b,k);
+    box.append(node("h3",claims[selectedClaim]));
+    const line=node("p",states[s][1]+". ");
+    if(answer?.source)line.append(sourceLink(answer.source));
+    else if(answer)line.append(answer.text);
+    box.append(line);
   }
+  box.append(node("h3","Orbit counts"));
+  box.append(node("p",entry?.proof || "No exact count is recorded for this triple."));
+  if(entry?.source)box.append(sourceLink(entry.source));
+  if(kind==="documented"){
+    const source=node("a","Read the count proof");
+    source.href="https://github.com/thelivingbrian/collatz-parameter-space/blob/main/docs/behavior.md#exact-count-certificates";
+    box.append(source);
+  }
+  const related=node("ul");
+  for(const c of Object.keys(claims)){
+    if(selectedView==="claims" && c===selectedClaim)continue;
+    const check=baseline(a,b,k,c);
+    if(!check)continue;
+    const li=node("li",claims[c]+" ");
+    li.append(node("strong",check.state==="known"?"Yes":"No"),node("br"),sourceLink(check.source));
+    related.append(li);
+  }
+  if(related.childElementCount)box.append(node("h3","Lean-verified answers"),related);
   const list=byId("attempts");
-  const runs=attempts(a,b,k);
+  const runs=selectedView==="claims" ? attempts(a,b,k) : [];
   list.replaceChildren();
   if(runs.length){
     box.append(node("p","Imported run: "+runId));
@@ -168,24 +332,38 @@ function showDetails(){
   }
 }
 function render(focus=false){
+  for(const result of byId("count-results").querySelectorAll("button")){
+    result.setAttribute("aria-pressed",String(result.dataset.key===key(selection.a,selection.b,selection.k)));
+  }
+  const countView=selectedView==="counts";
+  const labels=countView ? countStates : states;
+  byId("count-legend").hidden=!countView;
+  byId("claim-legend").hidden=countView;
+  byId("question-control").hidden=countView;
+  byId("modulus").textContent="k="+selection.k;
+  byId("ticks").replaceChildren(...Array.from({length:K-1},(_,i)=>node(i+2===selection.k?"b":"span",i+2)));
   const grid=byId("grid"), head=node("tr");
-  head.append(node("th","b / a"));
+  head.append(node("th","b"));
   for(let a=1;a<=A;a++){const th=node("th",a);th.scope="col";head.append(th);}
   grid.tHead.replaceChildren(head);
-  const body=document.createDocumentFragment(), counts={known:0,refuted:0,reported:0,timeout:0,error:0,none:0};
+  const body=document.createDocumentFragment(), counts=Object.fromEntries(Object.keys(labels).map(s=>[s,0]));
   let tried=0, chosen;
   for(let b=0;b<=B;b++){
     const row=node("tr"), th=node("th",b);th.scope="row";row.append(th);
     for(let a=1;a<=A;a++){
-      const s=status(a,b,selection.k), selected=a===selection.a && b===selection.b;
+      const entry=countView ? countCatalog.get(key(a,b,selection.k)) : null;
+      const s=countView ? (entry?.status || "unevaluated") : status(a,b,selection.k);
+      const selected=a===selection.a && b===selection.b;
+      const pair=entry ? [entry.c,entry.e].map(countsLabel).join(",") : "";
       counts[s]++;
-      if(attempts(a,b,selection.k).length)tried++;
-      const td=node("td"), el=node("button",states[s][0]);
-      el.type="button";el.className="cell "+s;el.tabIndex=selected?0:-1;
+      if(!countView && attempts(a,b,selection.k).length)tried++;
+      const mark=pair ? pair+(s==="conjectured"?"?":"") : labels[s][0];
+      const td=node("td"), el=node("button",mark);
+      el.type="button";el.className="cell "+s+(countView?" count-cell":"");el.tabIndex=selected?0:-1;
       el.setAttribute("aria-pressed",String(selected));
-      el.setAttribute("aria-label","a "+a+", b "+b+", k "+selection.k+": "+states[s][1]);
+      el.setAttribute("aria-label","a "+a+", b "+b+", k "+selection.k+": "+labels[s][1]+(pair?" ("+pair+")":""));
       if(selected)chosen=el;
-      el.addEventListener("click",()=>{Object.assign(selection,{a,b});render(true);});
+      el.addEventListener("click",()=>{Object.assign(selection,{a,b});render(true); revealPlot();});
       el.addEventListener("keydown",event=>{
         const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[event.key];
         if(!d)return;
@@ -200,12 +378,17 @@ function render(focus=false){
     body.append(row);
   }
   grid.tBodies[0].replaceChildren(body);
-  byId("summary").textContent="This slice: "+counts.known+" covered by Lean proof · "+counts.refuted+
-    " checked refutation(s) · "+tried+" with imported attempts · "+counts.none+" not searched";
+  byId("summary").textContent=countView
+    ? counts.verified+" verified · "+counts.partial+" partial · "+counts.documented+" written · "+counts.conjectured+" conjectured · "+counts.unevaluated+" unknown"
+    : "This slice: "+(counts.known+counts.refuted)+" Lean-checked · "+(counts.derivedYes+counts.derivedNo)+
+      " answered by count proofs · "+tried+" with imported attempts · "+counts.none+" with no recorded result";
   updateTemplate();
   showDetails();
   if(focus && chosen)chosen.focus();
 }
+const viewSelect=byId("view");
+viewSelect.value=selectedView;
+viewSelect.addEventListener("change",()=>{selectedView=viewSelect.value;render();});
 const claimSelect=byId("claim");
 for(const [key,label] of Object.entries(claims)){
   const option=node("option",label);option.value=key;claimSelect.append(option);
@@ -213,9 +396,12 @@ for(const [key,label] of Object.entries(claims)){
 claimSelect.value=selectedClaim;
 claimSelect.addEventListener("change",()=>{selectedClaim=claimSelect.value;render();});
 const select=byId("slice");
-for(let k=2;k<=K;k++){const option=node("option",k);option.value=k;select.append(option);}
+function revealPlot(){
+  if(matchMedia("(max-width:1000px)").matches)byId("details").scrollIntoView({block:"nearest"});
+}
+select.max=K;
 select.value=selection.k;
-select.addEventListener("change",()=>{selection.k=Number(select.value);render();});
+select.addEventListener("input",()=>{selection.k=Number(select.value);render();});
 let request=0;
 const message=(text,error=false)=>{
   const e=byId("import-status");e.textContent=text;e.toggleAttribute("data-error",error);
@@ -230,6 +416,7 @@ byId("upload").addEventListener("change",async event=>{
     if(token!==request)return;
     records=parsed.records;runId=parsed.id;logClaim=parsed.claim;
     selectedClaim=logClaim;claimSelect.value=logClaim;
+    selectedView="claims";viewSelect.value=selectedView;
     byId("reset").hidden=false;
     message("Loaded "+parsed.count+" attempt record(s) from "+runId+". Shown only for: "+claims[logClaim]);
     render();
@@ -242,10 +429,151 @@ byId("reset").addEventListener("click",()=>{
   byId("upload").value="";byId("reset").hidden=true;
   message("Run log cleared.");render();
 });
+for(const [id,field] of [["cycles","c"],["escapes","e"]]){
+  const counts=new Set([0,1,Infinity,...[...countCatalog.values()].map(x=>x[field]).filter(n=>n!=null)]);
+  const any=node("option","Any");any.value="";byId(id).append(any);
+  for(const count of [...counts].sort((a,b)=>a-b)){
+    const option=node("option",countsLabel(count));
+    option.value=String(count);
+    byId(id).append(option);
+  }
+}
+byId("count-form").addEventListener("submit",event=>{
+  event.preventDefault();
+  const c=byId("cycles").value, e=byId("escapes").value, proof=byId("proof-filter").value;
+  const matches=[...countCatalog.values()].filter(x=>matchesCount(x,c,e,proof));
+  byId("count-summary").textContent=matches.length
+    ? matches.length+" "+(proof?proof+" ":"")+"match"+(matches.length===1?"":"es")+" across all displayed moduli."
+    : "No matches for this filter. This is not a proof that the pair is impossible.";
+  const entries=document.createDocumentFragment();
+  for(const {a,b,k,c,e,status} of matches){
+    const button=node("button","B("+[a,b,k].join(", ")+") = ("+[c,e].map(countsLabel).join(", ")+") · "+countStates[status][1]);
+    button.type="button";button.className="link-button";button.dataset.key=key(a,b,k);
+    button.setAttribute("aria-pressed",String(button.dataset.key===key(selection.a,selection.b,selection.k)));
+    button.addEventListener("click",()=>{
+      Object.assign(selection,{a,b,k});
+      select.value=k;
+      byId("search").open=false;
+      selectedView="counts";viewSelect.value=selectedView;
+      render(true); revealPlot();
+    });
+    const li=node("li");li.append(button);entries.append(li);
+  }
+  byId("count-results").replaceChildren(entries);
+});
 function updateTemplate(){
   byId("template").href="data:application/json;charset=utf-8,"+
     encodeURIComponent(JSON.stringify({schemaVersion:1,claim:selectedClaim,runId:"replace-with-run-id",records:[]},null,2)+"\n");
 }
+// The finite trace is independent of proof status. Only screen coordinates use floats.
+function orbitTrace(start,limit,{a,b,k}){
+  const A=BigInt(a), B=BigInt(b), K=BigInt(k);
+  const values=[start], seen=new Map([[start,0]]);
+  let n=start;
+  for(let i=1;i<=limit;i++){
+    n=n%K===0n?n/K:A*n+B;
+    values.push(n);
+    if(seen.has(n))return {values,repeat:seen.get(n)};
+    seen.set(n,i);
+  }
+  return {values,repeat:null};
+}
+
+const chart=byId("chart");
+function drawOrbit(){
+  const start=byId("start"), scale=byId("scale").value;
+  chart.replaceChildren();
+  byId("readout").textContent="";
+  const invalid=!start.value || !start.validity.valid;
+  chart.toggleAttribute("hidden",invalid);
+  if(invalid){
+    byId("trace").textContent="Enter an integer from 1 to 999999999999.";
+    return;
+  }
+  const {values,repeat}=orbitTrace(BigInt(start.valueAsNumber),Number(byId("steps").value),selection);
+  const last=values.length-1;
+  const peak=values.reduce((x,y)=>x>y?x:y);
+  const log=scale==="log" || (scale==="auto" && peak>10000n);
+  const log10=n=>{
+    const digits=n.toString(), head=digits.slice(0,15);
+    return digits.length-head.length+Math.log10(Number(head));
+  };
+  const max=log?Math.max(1,Math.ceil(log10(peak))):log10(peak);
+  const x=i=>53+i*354/last;
+  const y=n=>182-158*(log?log10(n)/max:10**(log10(n)-max));
+  const svg=(tag,attrs,text)=>{
+    const el=document.createElementNS(chart.namespaceURI,tag);
+    for(const [k,v] of Object.entries(attrs))el.setAttribute(k,v);
+    if(text!==undefined)el.textContent=text;
+    chart.append(el);
+    return el;
+  };
+  const label=(x,y,text,anchor="middle")=>svg("text",{x,y,"text-anchor":anchor,fill:"#52677c","font-size":12},text);
+  const line=(x1,y1,x2,y2,stroke="#dce5ed")=>svg("line",{x1,y1,x2,y2,stroke});
+  const ticks=log?Math.min(4,max):Math.min(4,Number(peak));
+  for(let i=0;i<=ticks;i++){
+    const ratio=i/ticks;
+    let pos=ratio, text;
+    if(log){
+      const exponent=Math.round(max*ratio);
+      pos=exponent/max;
+      text=exponent<4?10**exponent:"1e"+exponent;
+    }else if(peak<10000n){
+      text=Math.round(Number(peak)*ratio);
+      pos=text/Number(peak);
+    }else{
+      const exponent=max+Math.log10(ratio);
+      text=i===0?0:(10**(exponent%1)).toFixed(1)+"e"+Math.floor(exponent);
+    }
+    const height=182-pos*158;
+    line(53,height,407,height);
+    label(46,height+4,text,"end");
+  }
+  const strides=Math.min(5,last);
+  for(let i=0;i<=strides;i++){
+    const t=Math.round(i*last/strides);
+    label(x(t),203,t);
+  }
+  label(53,13,log?"n  ·  log₁₀":"n  ·  linear","start");
+  label(407,13,"step →","end");
+  const points=values.map((n,i)=>x(i)+","+y(n));
+  svg("polygon",{points:"53,182 "+points.join(" ")+" 407,182",fill:"#008574","fill-opacity":.08});
+  svg("polyline",{points:points.join(" "),fill:"none",stroke:"currentColor","stroke-width":2,"stroke-linejoin":"round"});
+  if(repeat!==null){
+    svg("polyline",{points:points.slice(repeat).join(" "),fill:"none",stroke:"#ae6100","stroke-width":3});
+  }
+  if(last<55)values.forEach((n,i)=>svg("circle",{cx:x(i),cy:y(n),r:2.7,fill:i>=repeat && repeat!==null?"#ae6100":"currentColor"}));
+  const guide=line(0,24,0,182,"#72899b");
+  guide.setAttribute("stroke-dasharray","3 3");
+  const dot=svg("circle",{r:5.5,fill:"#153453",stroke:"white","stroke-width":2});
+  let active;
+  function inspect(i){
+    active=Math.max(0,Math.min(last,i));
+    const n=values[active], cx=x(active);
+    guide.setAttribute("x1",cx);
+    guide.setAttribute("x2",cx);
+    dot.setAttribute("cx",cx);
+    dot.setAttribute("cy",y(n));
+    const text="Step "+active+"  ·  n = "+n;
+    chart.setAttribute("aria-valuenow",active);
+    chart.setAttribute("aria-valuetext",text);
+    byId("readout").textContent=text;
+  }
+  chart.setAttribute("aria-valuemax",last);
+  chart.onpointermove=chart.onpointerdown=e=>{
+    const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(chart.getScreenCTM().inverse());
+    inspect(Math.round((p.x-53)*last/354));
+  };
+  chart.onkeydown=e=>{
+    const next={ArrowLeft:active-1,ArrowRight:active+1,Home:0,End:last}[e.key];
+    if(next!==undefined){e.preventDefault();inspect(next);}
+  };
+  inspect(values.indexOf(peak));
+  byId("trace").textContent=repeat===null
+    ?"No repeat in "+last+" steps. Escape is undecided by this run."
+    :"Cycle of length "+(last-repeat)+" from step "+repeat+" · highlighted in amber";
+}
+for(const id of ["start","steps","scale"])byId(id).addEventListener("input",drawOrbit);
 render();
 </script>
 </body>

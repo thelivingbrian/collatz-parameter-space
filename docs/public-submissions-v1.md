@@ -1,6 +1,6 @@
 # Public proof submissions: v1 proposal
 
-**Status:** draft for review. This branch does not enable uploads, run candidate proofs automatically, change GitHub permissions, or open a call for submissions.
+**Public intake is closed.** This proposal defines the mathematical contract and Atlas registration. Merging it does not authorize a pilot, enable uploads, or change permissions. The existing [PR workflow](../.github/workflows/lean.yml) builds checked-out repository code and runs Python and Node. It is unsuitable for processing untrusted submissions.
 
 ## Claim contract
 
@@ -12,13 +12,30 @@ The experiment uses the unaccelerated map on positive integers: divide by k if k
 2. Proof that no two distinct representatives ever meet (allowing different numbers of steps).
 3. Proof that every positive start eventually meets one of those representatives.
 
-These obligations count all components, not just the ones sampled. Coverage also prevents a claim of (0,0) on this nonempty domain. The statement covers (1,1), but not infinite counts; those need a separately versioned claim. The repo's fixed target `ExistsOneOne` quantifies over all valid parameters. A proof of `¬ ExistsOneOne` would also resolve the project goal; eliminating a finite grid would not. The proposal checks (2,4,2) as a positive control for (0,1) and rejects (1,1) at (1,3,2) as a negative control.
+Coverage rules out (0,0). The checked controls establish (0,1) for (2,4,2) and exclude (1,1) for (1,3,2). The diagonal family (k,0,k) exercises both infinite cycles and no escape.
+
+### Claim IDs and expected Lean types
+
+Use the namespace `CollatzParameterSpace.SubmissionSpecV1`. For the first five IDs, a trusted checker validates natural-number metadata and constructs `Claim.statement a b k kind`. Each statement includes the domain bounds. Only the first accepts count fields. The last ID is global and takes no triple or counts. Reject unknown IDs, missing fields, or extra parameters.
+
+| ID | Lean kind or global proposition | Conclusion |
+| --- | --- | --- |
+| `exact-finite-pair` | `.exactFinitePair c e` | Exact finite pair, including (1,1) |
+| `infinite-cycles` | `.infiniteCycles` | c = ∞ |
+| `infinite-escape` | `.infiniteEscape` | e = ∞ |
+| `unique-cycle` | `.uniqueCycle` | c = 1 |
+| `no-escape` | `.noEscape` | e = 0 |
+| `no-one-one` | `¬ ExistsOneOne` | No valid triple realizes (1,1) |
+
+For infinity, give a natural-number-indexed family with pairwise nonmeeting orbits. The domain is countable, so this suffices. Infinitely many starts that merge into one tail do not suffice. For uniqueness, exhibit a periodic point and show every periodic point meets it. A global exclusion must cover all valid parameters, including those outside the grid.
+
+A maintainer can register a cell theorem with `CountEvidence.claim` in [Atlas.lean](../Atlas.lean). A single coordinate has its own **Partial (Lean)** status. The other coordinate stays unknown. Exact pairs require evidence for both coordinates. Global and family results can be reviewed in Lean even when the display has no corresponding cell.
 
 ## Submission shape
 
-Use fork PRs, with the same rules for humans and AI agents. Start with one open submission per contributor and a maintainer-approved queue, not a public execution endpoint.
+After a separate launch decision, use fork PRs, with the same rules for humans and AI agents. Start with one open submission per contributor and a maintainer-approved queue, not a public execution endpoint.
 
-- State the claim ID and spec revision, the triple and counts (when applicable), a short argument, and any human/AI contribution disclosure. For the pilot, use claims `exact-finite-pair` and `no-one-one`.
+- State the claim ID and spec revision, the triple and counts (when applicable), a short argument, and any human/AI contribution disclosure.
 - Submit Lean source importing only the pinned allowlisted base modules; no new packages, build instructions, changed checker, or changed workflows in the submission. The checker derives the expected type from the claim and metadata, not from a theorem statement supplied by the contributor. Freeze the input to the spec commit, Lean toolchain, submission commit, and source digest.
 - Keep observations and incomplete proofs separate. Record the verified statement and reproducibility metadata in a maintainer-reviewed manifest; the static Atlas would show accepted results only. Keep unsolicited proof submissions separate from fixed-budget benchmark runs.
 
@@ -36,4 +53,13 @@ The public queue and the runner need separate limits. Apply a global cap on sche
 
 A short source file can elaborate into a huge proof; a long but straightforward script can be cheap. A proof that exceeds a budget is **not checked under this budget**, not false or disqualified as mathematics. Provide a separate maintainer-approved budget for promising oversized submissions, using the same theorem and axiom checks. Authors can also factor proofs into independently checkable lemmas. A higher-budget check can add a theorem to the public catalog, but cannot retroactively become a result from the standard benchmark budget.
 
-Pilot rollout: validate controls and replay existing known examples in isolation, invite a small batch, and expand only after measuring queue load and review time. Consider a dedicated verification service only if those measurements justify one; Pages can still serve the Atlas.
+## Launch gates
+
+Before an invitation, maintainers must:
+
+- Separate the intake queue from ordinary PR builds. Verify fork approval settings and ensure candidate changes cannot trigger the general build or publication.
+- Implement the isolated verifier and replay the controls above. Test wrong types, invalid metadata, disallowed axioms, resource exhaustion and failed isolation. A missing or failed check must never produce a verified label.
+- Independently replay accepted proofs and review manifest ingestion and source links. Record toolchain, spec, input digests, resource limits, claim and outcome.
+- Make an explicit pilot decision. Start with a small batch and measure queue load and review time before expanding.
+
+Consider a dedicated verification service only if those measurements justify one; Pages can still serve the Atlas.

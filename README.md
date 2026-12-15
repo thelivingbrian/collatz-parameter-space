@@ -9,6 +9,16 @@ The experiment uses the unaccelerated map on positive integers:
 
 The parameter domain is a ≥ 1, b ≥ 0, and k ≥ 2. The point (3, 1, 2) is the classical Collatz map. The Lean implementation uses natural numbers, so positivity and valid parameters are part of the experiment's domain, not implicit restrictions of the function.
 
+## Research goal: one cycle and one escaping tail
+
+Find a triple `(a, b, k)` with exactly one positive cycle and exactly one escaping tail class, or prove that no such triple exists in the stated parameter domain. Write this target as `(c, e) = (1, 1)`. Cycles are counted up to rotation. Two escaping starts count as the same tail if some iterate of one equals some iterate of the other, not necessarily at the same step.
+
+A successful existence proof must identify the cycle and an escaping start and show that every positive start eventually meets one of those two orbits. Finding examples of both behaviors, or seeing no others in a finite search, does not establish the exact counts. This is a project target, not a claim that such a triple is known or that the problem is open in the literature.
+
+## Proof submission status
+
+The [v1 claim contract](docs/public-submissions-v1.md) is available for review. **Public proof intake is closed.** The ordinary PR build runs repository code. An isolated verifier and a separate launch decision are still required.
+
 ## Build
 
 Install [Lean via Elan](https://lean-lang.org/install/) and run:
@@ -21,10 +31,11 @@ The repository pins Lean in `lean-toolchain` and uses no external Lake packages.
 
 ## Checked examples
 
+- `(k,0,k)` for every `k ≥ 2`, including `(2,0,2)`: infinitely many positive cycles and no escaping tails. Repeated division reaches some `m` with `k ∤ m`, then the orbit alternates between `m` and `k*m`. Taking `m = k*i + 1` gives pairwise disjoint cycles.
 - Opposite parity at `k=2`: if `a+b` is odd, every odd value stays odd, and the orbit escapes unless the affine rule is the identity.
 - `(1,3,2)`: exactly two positive cycles. Lean checks both cycles and that every positive start reaches one of them.
 - `(2,1,3)`: a positive cycle and escaping orbits coexist. Lean checks the cycle through 1 and escape for residue 2 mod 3.
-- `(2,4,2)`: Lean checks that every positive odd orbit escapes. There is only one escaping tail up to eventual meeting.
+- `(2,4,2)`: Lean checks that every positive odd orbit escapes. Lean verifies the exact pair (0,1), including coverage of every positive start.
 - `(2,-2,2)`: the separate signed-offset example has strict two-step descent. It is outside the atlas grid.
 
 See the [worked examples and definitions](docs/behavior.md). The classical cycle through 1 answers a cycle-existence question, not the classical conjecture that all starts reach it.
@@ -47,4 +58,19 @@ See [the benchmark protocol](docs/benchmark.md) for how to record and interpret 
 
 [Open the live Collatz Proof Atlas](https://thelivingbrian.github.io/collatz-parameter-space/).
 
-Download or check out [`docs/atlas.html`](docs/atlas.html) and open it in a browser. Select a question and a modulus to explore its `(a, b)` slice. Select a cell to inspect its checked results or imported attempts. It works offline and does not send run data anywhere. See the [run-log format](docs/benchmark.md#atlas-run-logs) to load results.
+Move the vertical slider to change the modulus while keeping the same multiplier and offset. Select a cell to plot an orbit, change its start or step limit, and inspect individual values with the pointer or arrow keys. The browser uses exact integers for the trajectory. A repeated state identifies a cycle for that start. Reaching the step limit leaves escape undecided.
+
+The grid shows `B(a,b,k) = (c,e)`. Expand **Find by orbit counts** to search all slices, or switch to **Proof questions** for individual claims. A Lean-verified answer to a question can coexist with a conjectured pair. [Written count proofs](docs/behavior.md#exact-count-certificates) and implications from counts have separate labels. [Run logs](docs/benchmark.md#atlas-run-logs) stay in the browser and never change count status.
+
+### Build and extend the atlas
+
+With Lean installed, run these commands from the repository root. The build needs Python 3.9+ and the tests use Node 20+.
+
+```sh
+python3 docs/build_atlas.py
+node docs/test_atlas.mjs
+```
+
+Open `_site/index.html` directly for offline use. The build embeds the registry into the [HTML template](docs/atlas.html). GitHub Actions rebuilds and tests this file on pull requests and publishes it to Pages on pushes to main.
+
+Register new proofs in [Atlas.lean](Atlas.lean) under `checked`. Supply evidence at the cell's parameters and the theorem name for the source link. A family rule covers all matching cells in the grid. For example, `diagonal_behavior` supplies the exact pair for every displayed `(k,0,k)`. Use `CountEvidence.claim` for a v1 finite pair or a single coordinate. A partial proof appears as e.g. `(?,∞)` under **Partial (Lean)**. The **All proven pairs** filter requires both counts. Add informal certificates and conjectures separately under `literature`. The exporter evaluates registered rules only. It does not discover unregistered theorems.
