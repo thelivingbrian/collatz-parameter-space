@@ -12,6 +12,7 @@ main{max-width:1100px;margin:auto;padding:clamp(16px,4vw,48px)}header{border-bot
 .toolbar{margin-bottom:1rem}.toolbar label{font-weight:650}button,select,.link-button{font:inherit;color:inherit}select,.link-button{background:#fff;border:1px solid #a9bfbd;border-radius:.42rem;padding:.28rem .6rem}.link-button{cursor:pointer;text-decoration:none}
 .layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(230px,1fr);gap:1rem}.panel{background:#fff;border:1px solid var(--line);border-radius:.75rem;padding:clamp(10px,2vw,20px);min-width:0}.scroll{overflow-x:auto}table{border-spacing:3px;width:100%;min-width:332px;text-align:center}caption{text-align:left;padding-bottom:.45rem;font-size:.87rem}th{font-weight:600;font-size:.78rem}td,th{padding:0}.cell{width:100%;height:2rem;border:1px solid transparent;border-radius:.28rem;cursor:pointer;color:#122d38;font-weight:720;font-size:.82rem}
 .cell[aria-pressed=true]{border:2px solid var(--ink)}:focus-visible{outline:3px solid #1766ac;outline-offset:2px}.known{background:var(--proof)}.refuted{background:var(--counter)}.reported{background:var(--reported)}.timeout{background:var(--timeout)}.error{background:var(--error)}.none{background:var(--none)}.legend{font-size:.78rem;margin-top:.65rem}.mark{display:inline-grid;place-items:center;min-width:1.3rem;height:1.3rem;border-radius:.23rem;font-weight:700}
+.count-search{margin-bottom:1rem}.count-search .toolbar{margin-bottom:.4rem}#count-results{display:flex;gap:.4rem;flex-wrap:wrap;padding:0;list-style:none;margin:.6rem 0 0;max-height:12rem;overflow:auto;padding:.25rem}#count-results button[aria-pressed=true]{border:2px solid var(--ink)}
 #summary,#import-status{font-size:.86rem;margin:.65rem 0 0}#details{overflow-wrap:anywhere}#attempts{padding-left:1.2rem}#attempts li{margin-bottom:.5rem}.notice{margin-top:1rem;font-size:.88rem}#import-status[data-error]{color:#9e2b1d}
 @media(max-width:730px){.layout{grid-template-columns:1fr}.cell{height:2.15rem}}
 </style>
@@ -31,6 +32,17 @@ main{max-width:1100px;margin:auto;padding:clamp(16px,4vw,48px)}header{border-bot
 <button type="button" id="reset" class="link-button" hidden>Clear log</button>
 <a class="link-button" id="template" download="collatz-run-template.json">Get log template</a>
 </div>
+<section class="panel count-search" aria-labelledby="count-title">
+<h2 id="count-title">Find by orbit counts (c, e)</h2>
+<p class="muted">Search all displayed moduli. Only exact counts are included: c counts cycles up to rotation, and e counts escaping orbits up to eventual meeting. ∞ means countably infinite.</p>
+<form class="toolbar" id="count-form">
+<label for="cycles">Cycles (c)</label><select id="cycles"></select>
+<label for="escapes">Escape tails (e)</label><select id="escapes"></select>
+<button type="submit" class="link-button">Search</button>
+</form>
+<p id="count-summary" class="muted" role="status">Select counts to find matching triples.</p>
+<ul id="count-results" aria-label="Matching parameter triples"></ul>
+</section>
 <div class="layout">
 <section class="panel" aria-labelledby="map-title">
 <h2 id="map-title">Parameter slice</h2>
@@ -49,7 +61,7 @@ main{max-width:1100px;margin:auto;padding:clamp(16px,4vw,48px)}header{border-bot
 <h2 id="detail-title"></h2><div id="detail-text" aria-live="polite"></div><ol id="attempts"></ol>
 </section>
 </div>
-<p class="notice muted">The built-in cells use checked Lean results, not simulations. Imported results are run-log claims; this viewer does not validate proofs. Files stay in your browser and aren’t saved on reload.</p>
+<p class="notice muted">The question grid uses checked Lean results. Count search also includes exact counts from separately documented mathematical proofs. Imported run logs do not affect the count search, and this viewer does not validate their proofs. Files stay in your browser and aren’t saved on reload.</p>
 <p id="import-status" role="status"></p>
 <p class="notice"><a href="https://github.com/thelivingbrian/collatz-parameter-space">Project source and benchmark protocol on GitHub</a></p>
 </main>
@@ -80,6 +92,43 @@ const key = (a,b,k) => [a,b,k].join("/");
 const inRange = (x,lo,hi) => Number.isInteger(x) && x>=lo && x<=hi;
 const selection = {a:3,b:2,k:2};
 let records = new Map(), runId = "", logClaim = "";
+const gcd = (a,b) => b===0 ? a : gcd(b,a%b);
+const countsLabel = n => n===Infinity ? "∞" : String(n);
+function countCertificate(a,b,k){
+  if(a===1 && b===0)return {c:Infinity,e:0,proof:"Every nonmultiple of k is fixed. Each other start eventually reaches one by division."};
+  if(a===1){
+    const g=gcd(b,k), maxSteps=k/g-1, limit=Math.floor(maxSteps*b/(k-1));
+    const next = n => {
+      if(n%g!==0)return null;
+      while(n%k!==0)n+=b;
+      return n/k;
+    };
+    // Any periodic orbit stays within 1..limit at the states immediately after divisions.
+    const seen = new Set();
+    let c=0;
+    for(let start=1;start<=limit;start++){
+      const path = new Set();
+      let n=start;
+      while(n!==null && !seen.has(n) && !path.has(n)){
+        path.add(n);
+        n=next(n);
+      }
+      if(path.has(n))c++;
+      for(const m of path)seen.add(m);
+    }
+    return {c,e:b-b/g,proof:"Exact count from the finite return map for a=1. Nonmultiples of gcd(b,k) in the residues modulo b give the escape tails."};
+  }
+  if(b===0 && gcd(a,k)===1)return {c:0,e:Infinity,proof:"After division reaches a nonmultiple of k, multiplication by a preserves that condition. These exponentially growing tails cannot cover all nonmultiples with finitely many classes."};
+  if(k===2 && (a+b)%2===1)return {c:0,e:Infinity,proof:"All starts reach an odd value. Odd values remain odd and grow exponentially; finitely many tails cannot cover all odd starts."};
+  if(key(a,b,k)==="2/1/3")return {c:1,e:Infinity,proof:"Residue 1 mod 3 contracts after an affine step and a division, except at the cycle through 1. Residue 2 stays invariant and gives infinitely many escape tails."};
+  if(key(a,b,k)==="2/4/2")return {c:0,e:1,proof:"Odd starts advance by 2 every two steps, and even starts eventually become odd."};
+  return null;
+}
+const certificates = new Map();
+for(let k=2;k<=K;k++)for(let a=1;a<=A;a++)for(let b=0;b<=B;b++){
+  const result=countCertificate(a,b,k);
+  if(result)certificates.set(key(a,b,k),{a,b,k,...result});
+}
 const evidence = (state, text) => ({state, text});
 function baseline(a,b,k,claim = selectedClaim){
   const id=key(a,b,k);
@@ -146,8 +195,17 @@ function showDetails(){
   if(checked)box.append(node("p",checked.text));
   if(s==="none")box.append(node("p","No checked or reported result for this question. Other questions can have different answers."));
   if(key(a,b,k)==="3/1/2")box.append(node("p","Classical Collatz asks whether every positive start reaches the cycle through 1. A checked cycle witness does not answer that."));
-  if(key(a,b,k)==="1/3/2")box.append(node("p","Exact cycle count: 2, using the checked exhaustive reachability result."));
-  if(key(a,b,k)==="2/4/2")box.append(node("p","There is one escaping tail up to eventual meeting: odd starts advance by 2 every two steps, and even starts eventually become odd. See the worked argument in the repository."));
+  const cert=certificates.get(key(a,b,k));
+  box.append(node("h3","Orbit counts"));
+  if(cert){
+    box.append(node("p","Exact (c, e) = ("+[cert.c,cert.e].map(countsLabel).join(", ")+"). "+cert.proof));
+    const source=node("a","Read the count proofs");
+    source.href="https://github.com/thelivingbrian/collatz-parameter-space/blob/main/docs/behavior.md#exact-count-certificates";
+    box.append(source);
+  }else{
+    const cycle=baseline(a,b,k,CYCLE), escape=baseline(a,b,k,ESCAPE);
+    box.append(node("p","Exact pair not known here. "+(cycle?.state==="known"?"At least one cycle is checked. ":"")+(escape?.state==="known"?"At least one escaping tail is checked.":"")));
+  }
   const other=Object.keys(claims).filter(c=>c!==selectedClaim && baseline(a,b,k,c));
   if(other.length){
     const related=node("ul");
@@ -168,6 +226,9 @@ function showDetails(){
   }
 }
 function render(focus=false){
+  for(const result of byId("count-results").querySelectorAll("button")){
+    result.setAttribute("aria-pressed",String(result.dataset.key===key(selection.a,selection.b,selection.k)));
+  }
   const grid=byId("grid"), head=node("tr");
   head.append(node("th","b / a"));
   for(let a=1;a<=A;a++){const th=node("th",a);th.scope="col";head.append(th);}
@@ -241,6 +302,37 @@ byId("reset").addEventListener("click",()=>{
   ++request;records=new Map();runId="";logClaim="";
   byId("upload").value="";byId("reset").hidden=true;
   message("Run log cleared.");render();
+});
+for(const [id,field] of [["cycles","c"],["escapes","e"]]){
+  const counts=new Set([0,1,Infinity,...[...certificates.values()].map(x=>x[field])]);
+  const any=node("option","Any");any.value="";byId(id).append(any);
+  for(const count of [...counts].sort((a,b)=>a-b)){
+    const option=node("option",countsLabel(count));
+    option.value=String(count);
+    byId(id).append(option);
+  }
+}
+byId("count-form").addEventListener("submit",event=>{
+  event.preventDefault();
+  const c=byId("cycles").value, e=byId("escapes").value;
+  const matches=[...certificates.values()].filter(x=>
+    (!c || c===String(x.c)) && (!e || e===String(x.e)));
+  byId("count-summary").textContent=matches.length
+    ? matches.length+" certified match"+(matches.length===1?"":"es")+" across all displayed moduli."
+    : "No certified matches in the atlas. This is not a proof that the pair is impossible.";
+  const entries=document.createDocumentFragment();
+  for(const {a,b,k,c,e} of matches){
+    const button=node("button","("+[a,b,k].join(", ")+") → ("+[c,e].map(countsLabel).join(", ")+")");
+    button.type="button";button.className="link-button";button.dataset.key=key(a,b,k);
+    button.setAttribute("aria-pressed",String(button.dataset.key===key(selection.a,selection.b,selection.k)));
+    button.addEventListener("click",()=>{
+      Object.assign(selection,{a,b,k});
+      select.value=k;
+      render(true);
+    });
+    const li=node("li");li.append(button);entries.append(li);
+  }
+  byId("count-results").replaceChildren(entries);
 });
 function updateTemplate(){
   byId("template").href="data:application/json;charset=utf-8,"+
