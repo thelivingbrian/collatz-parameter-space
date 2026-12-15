@@ -23,7 +23,7 @@ The search `searchCert` is untrusted. It explores the same tree with a node budg
 
 ## Results on the displayed grid
 
-The Atlas tries the search on every cell with a > 1 that is not fully trapped. With a node budget of 2,000 it closes 150 of those 600 cells. Two of them, (2,1,3) and (3,1,4), keep their written proofs as the cited source. The other 148 are new exact pairs:
+The Atlas tries the search on every cell with a > 1 that is not fully trapped. With a node budget of 2,000 it closes 150 of those 600 cells. Two of them, (2,1,3) and (3,1,4), keep their original Lean proofs as the cited source. The other 148 are new exact pairs:
 
 | Pair | Cells |
 | --- | ---: |
@@ -35,7 +35,7 @@ The Atlas tries the search on every cell with a > 1 that is not fully trapped. W
 | (2, 0) | 7 |
 | (3, 0) | 1 |
 
-The largest certificate has a bound of N = 28 and a tree of about 250 nodes, for (2,8,10). Its cycles pass through 1, 4 and 28. The cells that do not close remain partial or unknown in the Atlas, and none of the new pairs is (1,1). The single-tail filters in [what a single escaping tail would require](single-tail.md) now leave 191 candidate cells, 133 of them unresolved by those filters.
+The largest certificate has a bound of N = 28 and a tree of about 250 nodes, for (2,8,10). Its cycles pass through 1, 4 and 28. None of the new pairs is (1,1). Other cells can still receive [additive mechanism results](additive.md). See [the single-tail filters](single-tail.md#applying-the-necessary-conditions) for the combined candidate count.
 
 ## Limits
 

@@ -41,6 +41,8 @@ In particular, e = 1 forces b = 2 and g = 2. Then L = 0 for every even k, so (1,
 
 ### Higher multipliers
 
+The [additive mechanism investigation](additive.md) treats repeating patterns that include divisions. It proves the finite-tail formula and a finite cycle bound for multipliers and moduli that are powers of a common base. The Atlas labels calculations from this written argument separately from Lean certificates. In particular, [FiniteTails.lean](../CollatzParameterSpace/FiniteTails.lean) verifies (2,8,4) = (0,3).
+
 [ResidueEscape.lean](../CollatzParameterSpace/ResidueEscape.lean) gives a constructive proof of the residue argument below. See [escaping tails and classical neighbors](residue-escape.md) for the formal results, grid totals and separate written arguments about scaling, modulus density and long cycles.
 
 If a > 1 and the residue map r ↦ ar+b mod k has a cycle avoiding 0, every start in one of its residues stays forever in the affine branch and grows exponentially. Two such starts can share a tail only if one is a forward iterate of the other: cancel the shorter of the two prefixes by injectivity of the affine map. A single tail class therefore contains at most O(log X) of those starts up to X, while each residue has positive density. This proves e = ∞. It applies, for example, when k = 2 and a+b is odd, or b = 0 and gcd(a,k) = 1. In both cases every start first divides to a nonmultiple of k and then escapes, so c = 0.

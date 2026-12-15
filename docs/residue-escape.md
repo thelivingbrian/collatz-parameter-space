@@ -54,7 +54,7 @@ For each k the denominator is 110 triples, with 2 ≤ a ≤ 11 and 0 ≤ b ≤ 1
 | 10 | 45 | 25 | 29 | 99 |
 | **Total** | **390** | **130** | **249** | **769** |
 
-Run `python3 docs/build_atlas.py` followed by `node docs/test_atlas.mjs`. The tests follow residues until zero or the first repeat, independently of the Lean search. The middle column counts the two written proofs (2,1,3) and (3,1,4) and 128 [residue-tree certificates](descent-tree.md), whose finite cycle counts range from 0 to 3. In the Atlas, search for ∞ tails under **Partial (Lean)** for the 249 unresolved cycle counts. Use **All proven pairs** for complete counts.
+Run `python3 docs/build_atlas.py` followed by `node docs/test_atlas.mjs`. The tests follow residues until zero or the first repeat, independently of the Lean search. The middle column counts the two Lean proofs (2,1,3) and (3,1,4) and 128 [residue-tree certificates](descent-tree.md), whose finite cycle counts range from 0 to 3. The **Partial (Lean)** search for ∞ tails includes those 249 cells plus 32 from [expanding returns that involve division](additive.md). Use **All proven pairs** for complete counts.
 
 ## Written arguments beyond the Lean results
 

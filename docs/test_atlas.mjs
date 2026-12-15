@@ -129,7 +129,12 @@ for(const [a,b,k,counts] of descentCells){
   assert.equal(String(cycles.size),counts.c,[a,b,k].join());
 }
 assert.deepEqual(rows.get("2,8,10").counts.c,"3");
-assert.deepEqual(rows.get("2,8,8").counts.c,"3");
+// Exact descent certificates take precedence over the common-power calculation.
+for(const [id,c] of [["2,4,4","2"],["2,8,8","3"],["3,9,6","2"]]){
+  const pair=rows.get(id).counts;
+  assert.deepEqual([pair.status,pair.source,pair.c,pair.e],
+                   ["verified","descent_exact_counts",c,"0"]);
+}
 for(const [id,source] of [["2,1,3","two_one_three_counts"],["3,1,4","three_one_four_counts"]]){
   const {counts}=rows.get(id);
   assert.deepEqual([counts.status,counts.c,counts.e,counts.source],["verified","1","∞",source]);
@@ -140,6 +145,26 @@ for(const id of ["2,1,2","4,1,2","3,0,2","3,2,2","3,1,3"]){
 }
 for(let k=3;k<=10;k++)assert.equal(rows.get([3,1,k].join()).counts.e,"∞");
 assert.equal(rows.get("3,1,5").counts.status,"partial");
+
+// Distinguish a translation from an expansion with exactly the same branches.
+const threeTails=rows.get("2,8,4").counts;
+assert.deepEqual([threeTails.status,threeTails.source,threeTails.c,threeTails.e],
+                 ["verified","two_eight_four_counts","0","3"]);
+assert.equal(rows.get("6,8,4").counts.source,"checked_expanding_block");
+assert.equal(rows.get("6,4,4").counts?.e ?? null,null);
+const expanded=Array(9).fill(0);
+for(const {k,counts} of cells){
+  if(counts?.source!=="checked_expanding_block")continue;
+  assert.deepEqual([counts.status,counts.c,counts.e],["partial",null,"∞"]);
+  assert.equal(counts.implied.escape,true);
+  assert.equal(counts.implied.periodic,false);
+  expanded[k-2]++;
+}
+assert.deepEqual(expanded,[13,6,6,3,0,0,3,1,0]);
+for(const [id,c,e] of [["4,8,4","0","1"],["4,0,8","∞","0"],["3,9,3","0","2"]]){
+  const pair=rows.get(id).counts;
+  assert.deepEqual([pair.status,pair.c,pair.e],["documented",c,e]);
+}
 
 // Exercise the same integer arithmetic that produces the SVG.
 const trace = runInNewContext(script.slice(script.indexOf("function orbitTrace("),
