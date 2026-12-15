@@ -11,7 +11,7 @@ Count finite cycles up to rotation. Count escaping tails, when useful, up to eve
 | (k,0,k), k ≥ 2 | B(k,0,k) = (∞,0). Every orbit reaches a two-cycle. | [Diagonal.lean](../CollatzParameterSpace/Diagonal.lean) proves that the cycles through ki + 1 are pairwise disjoint and no positive start escapes. |
 | (1,0,k), k ≥ 2 | 1 is a fixed point. Every positive integer not divisible by k is also fixed. | The fixed orbit from 1 and its non-escape are checked in Lean. The general fixed-point observation follows directly from the rule. |
 | (1,3,2) | Exactly two positive cycles and no escape. | Lean checks the periods of 1 and 3 and shows every positive orbit visits one of those starts. The cycles 1 → 4 → 2 → 1 and 3 → 6 → 3 are disjoint and exhaust the cycles. |
-| (2,1,3) | A positive cycle and an escaping orbit coexist. | Lean checks 1 → 3 → 1 and that every start congruent to 2 mod 3 escapes. The exact pair (1, ∞) follows from the separate argument below. |
+| (2,1,3) | A positive cycle and an escaping orbit coexist. | Lean checks 1 → 3 → 1 and that every start congruent to 2 mod 3 escapes. [Neighbors.lean](../CollatzParameterSpace/Neighbors.lean) verifies the exact pair (1,∞), also for (3,1,4). |
 | (2,4,2) | Every positive start escapes; there is one escaping tail class. | Lean checks escape for every positive odd start and the two-step identity n → 2n+4 → n+2. [SubmissionSpecV1.lean](../CollatzParameterSpace/SubmissionSpecV1.lean) verifies the exact pair (0,1) because the odd states of the orbit from 1 are 1, 3, 5, …, and every positive even start reaches an odd value by halving. |
 | (3,1,2) | At least one cycle; all-odd escape is false. | Lean checks the cycle 1 → 4 → 2 → 1. The classical conjecture is stronger than cycle existence: every positive start reaches 1. |
 
@@ -40,6 +40,8 @@ Examples of families (even outside the plotted grid):
 In particular, e = 1 forces b = 2 and g = 2. Then L = 0 for every even k, so (1,1) is impossible for a = 1.
 
 ### Higher multipliers
+
+[ResidueEscape.lean](../CollatzParameterSpace/ResidueEscape.lean) gives a constructive proof of the residue argument below. See [escaping tails and classical neighbors](residue-escape.md) for the formal results, grid totals and separate written arguments about scaling, modulus density and long cycles.
 
 If a > 1 and the residue map r ↦ ar+b mod k has a cycle avoiding 0, every start in one of its residues stays forever in the affine branch and grows exponentially. Two such starts can share a tail only if one is a forward iterate of the other: cancel the shorter of the two prefixes by injectivity of the affine map. A single tail class therefore contains at most O(log X) of those starts up to X, while each residue has positive density. This proves e = ∞. It applies, for example, when k = 2 and a+b is odd, or b = 0 and gcd(a,k) = 1. In both cases every start first divides to a nonmultiple of k and then escapes, so c = 0.
 

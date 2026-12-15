@@ -34,11 +34,12 @@ The repository pins Lean in `lean-toolchain` and uses no external Lake packages.
 - `(k,0,k)` for every `k ≥ 2`, including `(2,0,2)`: infinitely many positive cycles and no escaping tails. Repeated division reaches some `m` with `k ∤ m`, then the orbit alternates between `m` and `k*m`. Taking `m = k*i + 1` gives pairwise disjoint cycles.
 - Opposite parity at `k=2`: if `a+b` is odd, every odd value stays odd, and the orbit escapes unless the affine rule is the identity.
 - `(1,3,2)`: exactly two positive cycles. Lean checks both cycles and that every positive start reaches one of them.
-- `(2,1,3)`: a positive cycle and escaping orbits coexist. Lean checks the cycle through 1 and escape for residue 2 mod 3.
+- `(2,1,3)` and `(3,1,4)`: Lean verifies the exact pair (1,∞) in both cases.
+- `(3,1,k)` for every k > 2: infinitely many escaping tails. At k = 2, Lean proves the equivalence between the classical conjecture and the exact pair (1,0). The conjecture remains open.
 - `(2,4,2)`: Lean checks that every positive odd orbit escapes. Lean verifies the exact pair (0,1), including coverage of every positive start.
 - `(2,-2,2)`: the separate signed-offset example has strict two-step descent. It is outside the atlas grid.
 
-See the [worked examples and definitions](docs/behavior.md). The classical cycle through 1 answers a cycle-existence question, not the classical conjecture that all starts reach it.
+See the [residue proof, grid counts and written extensions](docs/residue-escape.md) and the [worked examples and definitions](docs/behavior.md). The classical cycle through 1 answers a cycle-existence question, not the classical conjecture that all starts reach it.
 
 ## What the experiment measures
 
@@ -73,4 +74,4 @@ node docs/test_atlas.mjs
 
 Open `_site/index.html` directly for offline use. The build embeds the registry into the [HTML template](docs/atlas.html). GitHub Actions rebuilds and tests this file on pull requests and publishes it to Pages on pushes to main.
 
-Register new proofs in [Atlas.lean](Atlas.lean) under `checked`. Supply evidence at the cell's parameters and the theorem name for the source link. A family rule covers all matching cells in the grid. For example, `diagonal_behavior` supplies the exact pair for every displayed `(k,0,k)`. Use `CountEvidence.claim` for a v1 finite pair or a single coordinate. A partial proof appears as e.g. `(?,∞)` under **Partial (Lean)**. The **All proven pairs** filter requires both counts. Add informal certificates and conjectures separately under `literature`. The exporter evaluates registered rules only. It does not discover unregistered theorems.
+Register new proofs in [Atlas.lean](Atlas.lean) under `baseline`. The `checked` function preserves existing certificates and checks the residue trap rule on the remaining cells. Supply evidence at the cell's parameters and the theorem name for the source link. A family rule covers all matching cells in the grid. For example, `diagonal_behavior` supplies the exact pair for every displayed `(k,0,k)`. Use `CountEvidence.claim` for a v1 finite pair or a single coordinate. A partial proof appears as e.g. `(?,∞)` under **Partial (Lean)**. The **All proven pairs** filter requires both counts. Add informal certificates and conjectures separately under `literature`. The exporter evaluates registered rules only. It does not discover unregistered theorems.

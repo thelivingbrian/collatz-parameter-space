@@ -13,6 +13,8 @@ structure Answer (p : Prop) where
 -- Each count, including a single known coordinate, requires evidence at this cell.
 inductive CountEvidence (a b k : Nat) where
   | claim (kind : Claim) (proof : Claim.statement a b k kind) (source : Name)
+  | oneInfinite (proof : OneInfinite a b k) (source : Name)
+  | allEscape (proof : (∀ n, 0 < n → Escapes a b k n) ∧ InfiniteEscape a b k) (source : Name)
   | infiniteCycles (proof : InfinitelyManyCyclesNoEscape a b k) (source : Name)
 
 structure Checked (a b k : Nat) where
@@ -50,14 +52,19 @@ def withCoverage (r : Checked a b k)
       obtain ⟨t, ht⟩ := h n hn
       exact eventually_periodic_not_escapes _ _ _ _ _ ht he, src⟩ }
 
-def checked : (a b k : Nat) → Checked a b k
+def baseline : (a b k : Nat) → Checked a b k
   | 1, 0, k =>
     if hk : 2 ≤ k then loopOne (identity_periodic k hk) ``identity_periodic else {}
   | 3, 1, 2 => loopOne classical_periodic ``classical_periodic
   | 1, 3, 2 => withCoverage (loopOne one_three_periodic_one ``one_three_periodic_one)
       one_three_all_eventually_periodic ``one_three_all_eventually_periodic
-  | 2, 1, 3 => withEscape (loopOne two_one_three_periodic ``two_one_three_periodic)
-      2 (by decide) (two_one_three_escape 2 rfl) ``two_one_three_escape
+  | 2, 1, 3 =>
+    { withEscape (loopOne two_one_three_periodic ``two_one_three_periodic)
+        2 (by decide) (two_one_three_escape 2 rfl) ``two_one_three_escape with
+      counts := some (.oneInfinite two_one_three_counts ``two_one_three_counts) }
+  | 3, 1, 4 =>
+    { loopOne three_one_four_unique.1 ``three_one_four_unique with
+      counts := some (.oneInfinite three_one_four_counts ``three_one_four_counts) }
   | 2, 4, 2 =>
     { oddGrowth two_four_odd_escape ``two_four_odd_escape with
       counts := some (.claim (.exactFinitePair 0 1) two_four_exact_counts ``two_four_exact_counts) }
@@ -74,6 +81,19 @@ def checked : (a b k : Nat) → Checked a b k
       exact oddGrowth (fun n hn => odd_orbit_diverges_of_sum_odd a b n ha hab hn hg)
         ``odd_orbit_diverges_of_sum_odd
     else {}
+
+-- Retain individual answers and prefer exact certificates over partial counts.
+def checked (a b k : Nat) : Checked a b k :=
+  let r := baseline a b k
+  if r.counts.isSome then r
+  else if h : 1 < a ∧ 2 ≤ k ∧ validTrap a b k (trapSet a b k) = true then
+    if full : coversNonzero k (trapSet a b k) = true then
+      { r with counts := some (.allEscape (checked_all_escape h.1 h.2.1 h.2.2 full)
+          ``checked_all_escape) }
+    else
+      { r with counts := some (.claim .infiniteEscape
+          (checked_infinite_escape h.1 h.2.1 h.2.2) ``checked_infinite_escape) }
+  else r
 
 -- Executable calculations from docs/behavior.md. These are never marked checked.
 def additiveCycles (b k g : Nat) : Nat := Id.run do
@@ -113,10 +133,6 @@ def literature (a b k : Nat) : Json :=
     let g := Nat.gcd b k
     pair (toString (additiveCycles b k g)) (toString (b - b/g)) "documented"
       "The finite return map counts cycles. Residues modulo b outside the multiples of gcd(b,k) give the escaping tails."
-  else if (b = 0 ∧ Nat.gcd a k = 1) ∨ (k = 2 ∧ (a+b)%2 = 1) then
-    pair "0" "∞" "documented" "Nonmultiples stay in the affine branch and grow exponentially. Finitely many tails cannot cover them."
-  else if a = 2 ∧ b = 1 ∧ k = 3 then
-    pair "1" "∞" "documented" "Residue 2 escapes. Residue 1 contracts after two steps except at 1."
   else if a = 3 ∧ b = 1 ∧ k = 2 then
     pair "1" "0" "conjectured" "The cycle through 1 is verified. Whether every positive start reaches it remains open."
   else Json.null
@@ -148,6 +164,12 @@ def cell (a b k : Nat) : Json :=
   let r := checked a b k
   let counts := match r.counts with
     | some (.claim kind _ src) => (countResult kind).setObjVal! "source" (toJson src.getString!)
+    | some (.oneInfinite _ src) => (pair "1" "∞" "verified"
+        "One positive cycle and infinitely many distinct escaping tails.").setObjVal!
+          "source" (toJson src.getString!)
+    | some (.allEscape _ src) => (pair "0" "∞" "verified"
+        "All nonzero residues are trapped. Every start escapes after any initial divisions.").setObjVal!
+          "source" (toJson src.getString!)
     | none => literature a b k
     | some (.infiniteCycles _ src) => (pair "∞" "0" "verified"
         "Division reaches a nonmultiple m. Each pair m and km forms a cycle. Taking m = ki + 1 gives infinitely many disjoint cycles.").setObjVal! "source" (toJson src.getString!)

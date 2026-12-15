@@ -3,3 +3,6 @@ import CollatzParameterSpace.OrbitChecks
 import CollatzParameterSpace.Behavior
 import CollatzParameterSpace.Diagonal
 import CollatzParameterSpace.SubmissionSpecV1
+import CollatzParameterSpace.ResidueEscape
+import CollatzParameterSpace.Neighbors
+import CollatzParameterSpace.Preimages
