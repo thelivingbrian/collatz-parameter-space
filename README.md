@@ -1,6 +1,8 @@
 # Collatz Parameter Space
 
-An experiment in Lean-checked proof search for the unaccelerated map on positive integers:
+An AI-driven theorem-proving experiment for generalized Collatz maps. The goal is to map which parameter triples yield to which proof techniques, and to measure what an AI proof search adds beyond deterministic baselines. Lean checks the certificates; an AI-generated explanation or a long simulation does not count as a proof.
+
+The experiment uses the unaccelerated map on positive integers:
 
     T(a,b,k; n) = n / k  if k divides n
                   a*n+b  otherwise
@@ -23,7 +25,15 @@ For k = 2, odd a, even b, and an odd start n, the odd residue is invariant. If a
 
 ## What the experiment measures
 
-For a fixed parameter instance and a statement specified in advance, compare whether a proof method produces a Lean-checked certificate within a fixed budget. Start with direct growth and residue invariance, then add modular transition graphs and bounded-step descent certificates. Keep direct simulation separate from formal certificates. Record timeouts separately from counterexamples.
+The first tracked claim is **every positive odd start diverges** for the chosen `(a, b, k)`. A checked growth argument can prove that claim; one checked periodic orbit from an odd start can refute it. Refuting it does not show that every orbit converges.
+
+The planned search compares three approaches on the same frozen statements and resource budgets:
+
+1. Deterministic certificate search for simple invariants, cycles, and descent rules.
+2. A single AI proof attempt from a fixed prompt.
+3. An AI agent that reads Lean's feedback and revises its proof within the budget.
+
+A run records its method, budget, and outcome. We distinguish a verified proof, a verified counterexample, budget exhaustion, and an infrastructure error. This measures which certificates we **find**, not the length of a shortest possible proof. The checked results now in the repo are calibration cases; no comparative sweep has been run.
 
 See [the benchmark protocol](docs/benchmark.md) for how to record and interpret runs.
 
