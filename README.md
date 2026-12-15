@@ -54,4 +54,19 @@ See [the benchmark protocol](docs/benchmark.md) for how to record and interpret 
 
 [Open the live Collatz Proof Atlas](https://thelivingbrian.github.io/collatz-parameter-space/).
 
-Download or check out [`docs/atlas.html`](docs/atlas.html) and open it in a browser. Choose a modulus to explore its `(a, b)` slice. Color by orbit-count status (proven, conjectured, or unevaluated), or switch to a proof-search question. Select a cell to inspect its checked results or imported attempts. Search by exact cycle and escaping-tail counts `(c, e)` across all displayed moduli. The count grid and search share a catalog backed by the [documented count certificates](docs/behavior.md#exact-count-certificates). Proven counts also answer the yes/no questions they imply. Run logs are separate; they never change count status. It works offline and does not send run data anywhere. See the [run-log format](docs/benchmark.md#atlas-run-logs) to load results.
+Move the vertical slider to change the modulus while keeping the same multiplier and offset. Select a cell to plot an orbit, change its start or step limit, and inspect individual values with the pointer or arrow keys. The browser uses exact integers for the trajectory. A repeated state identifies a cycle for that start. Reaching the step limit leaves escape undecided.
+
+The grid shows `B(a,b,k) = (c,e)`. Expand **Find by orbit counts** to search all slices, or switch to **Proof questions** for individual claims. A Lean-verified answer to a question can coexist with a conjectured pair. [Written count proofs](docs/behavior.md#exact-count-certificates) and implications from counts have separate labels. [Run logs](docs/benchmark.md#atlas-run-logs) stay in the browser and never change count status.
+
+### Build and extend the atlas
+
+With Lean installed, run these commands from the repository root. The build needs Python 3.9+ and the tests use Node 20+.
+
+```sh
+python3 docs/build_atlas.py
+node docs/test_atlas.mjs
+```
+
+Open `_site/index.html` directly for offline use. The build embeds the registry into the [HTML template](docs/atlas.html). GitHub Actions rebuilds and tests this file on pull requests and publishes it to Pages on pushes to main.
+
+Register new proofs in [Atlas.lean](Atlas.lean) under `checked`. Supply evidence at the cell's parameters and the theorem name for the source link. A family rule covers all matching cells in the grid. For example, `diagonal_behavior` supplies the exact pair for every displayed `(k,0,k)`. Extend `ExactPair` and its serializer for new forms of count theorem. Add informal certificates and conjectures separately under `literature`. The exporter evaluates registered rules only. It does not discover unregistered theorems.
