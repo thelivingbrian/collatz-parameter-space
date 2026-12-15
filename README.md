@@ -19,7 +19,9 @@ The repository pins Lean in `lean-toolchain` and uses no external Lake packages.
 
 ## First certificate
 
-For k = 2, odd a, even b, and an odd start n, the odd residue is invariant. If a > 1 or b > 0, the value at step t is at least n + t, hence the orbit tends to infinity. The identity case (a, b) = (1, 0) is excluded and checked separately. The proof does not address (3, 1, 2).
+For k = 2 and an odd start n, the odd residue is invariant whenever a and b have opposite parity. If a > 1 or b > 0, the value at step t is at least n + t, hence the orbit tends to infinity. The identity case (a, b) = (1, 0) is excluded and checked separately. The parity proof does not apply to (3, 1, 2). The separate Lean proof for the 1 → 4 → 2 → 1 cycle refutes universal odd-start divergence at that point, without resolving the classical conjecture.
+
+The separate signed-offset example (2, −2, 2) decreases after every two steps from any positive input. This is checked in Lean but is outside the current atlas grid, which uses nonnegative offsets.
 
 ## What the experiment measures
 
