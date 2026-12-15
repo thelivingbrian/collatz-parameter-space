@@ -9,14 +9,27 @@ const script = html.split("<script>")[1].split("</script>")[0];
 new Script(script); // syntax-check all inline JavaScript
 
 const rows = new Map(cells.map(row => [[row.a,row.b,row.k].join(), row]));
+const boundCells = [];
 assert.equal(rows.size, cells.length);
 for(let a=1; a<=11; a++) for(let b=0; b<=10; b++) for(let k=2; k<=10; k++){
   const row = rows.get([a,b,k].join());
   assert.ok(row);
   const counts = row.counts;
   if(["verified","partial"].includes(counts?.status)) assert.ok(links[counts.source]);
-  if(counts?.status==="partial") assert.notEqual(counts.c==null,counts.e==null);
+  if(counts?.status==="partial"){
+    assert.ok(counts.c==null || counts.e==null);
+    assert.ok([counts.c,counts.e,counts.cMin,counts.eMin].some(x=>x!=null));
+  }
   else if(counts) assert.ok(counts.c!=null && counts.e!=null);
+  if(counts?.cMin!=null){
+    // A bound only fills a missing Lean count and always cites its check.
+    assert.equal(counts.status,"partial");
+    assert.equal(counts.c,null);
+    assert.ok(Number(counts.cMin)>=1);
+    assert.ok(links[counts.boundSource]);
+    assert.equal(counts.implied.cycle,true);
+    boundCells.push([a,b,k,Number(counts.cMin)]);
+  }
   if(counts?.status==="conjectured") assert.equal(counts.implied, null);
   for(const field of ["cycle","escape","periodic","odd"]){
     const answer = row[field];
@@ -44,9 +57,14 @@ assert.equal(finite.source,"two_four_exact_counts");
 assert.deepEqual(finite.implied,{cycle:false,escape:true,periodic:false,odd:true});
 
 // Test the actual browser helpers with missing coordinates on each side.
-const {parseCount,countsLabel,matchesCount}=runInNewContext(
+const {parseCount,countsLabel,matchesCount,pairLabel}=runInNewContext(
   script.slice(script.indexOf("const parseCount="),script.indexOf("for(const cell of cells)")) +
-  "\n({parseCount,countsLabel,matchesCount})");
+  "\n({parseCount,countsLabel,matchesCount,pairLabel})");
+assert.equal(pairLabel({c:null,e:Infinity,cMin:2}),"≥2, ∞");
+assert.equal(pairLabel({c:null,e:null,cMin:1}),"≥1, ?");
+assert.equal(pairLabel({c:1,e:null,cMin:null,eMin:null}),"1, ?");
+// A bound never satisfies an exact search.
+assert.equal(matchesCount({c:null,e:null,cMin:1,status:"partial"},"1","",""),false);
 assert.equal(parseCount(null),null);
 assert.equal(parseCount("0"),0);
 assert.equal(countsLabel(null),"?");
@@ -56,6 +74,31 @@ assert.equal(matchesCount(partial,"0","Infinity",""),false);
 assert.equal(matchesCount(partial,"","","proven"),false);
 assert.equal(matchesCount(partial,"","","verified"),false);
 assert.equal(matchesCount({c:1,e:null,status:"partial"},"1","0",""),false);
+
+// Independently find cycles from small starts. Each bound must be attained.
+function cyclesFound(a,b,k,starts=60,steps=400){
+  const [A,B,K]=[a,b,k].map(BigInt), found=new Set();
+  for(let n=1n;n<=BigInt(starts);n++){
+    const seen=new Set();
+    let x=n;
+    for(let t=0;t<steps && x<=10n**12n;t++){
+      if(seen.has(x)){
+        let min=x, y=x;
+        do{ y=y%K===0n?y/K:A*y+B; if(y<min)min=y; }while(y!==x);
+        found.add(min);
+        break;
+      }
+      seen.add(x);
+      x=x%K===0n?x/K:A*x+B;
+    }
+  }
+  return found.size;
+}
+assert.ok(boundCells.length>0);
+for(const [a,b,k,min] of boundCells)assert.ok(cyclesFound(a,b,k)>=min,[a,b,k].join());
+assert.equal(rows.get("7,3,2").counts.cMin,"1");
+assert.equal(rows.get("5,1,2").counts.cMin,"3");
+assert.equal(rows.get("3,1,2").counts.cMin,undefined);
 
 const classical = rows.get("3,1,2");
 assert.equal(classical.counts.status, "conjectured");
@@ -88,7 +131,8 @@ for(let k=2;k<=10;k++){
     }else if(counts.status==="partial"){
       assert.equal(counts.c,null);
       assert.equal(counts.source,"checked_infinite_escape");
-      assert.deepEqual(counts.implied,{cycle:null,escape:true,periodic:false,odd:null});
+      assert.deepEqual(counts.implied,
+        {cycle:counts.cMin!=null ? true : null,escape:true,periodic:false,odd:null});
     }else{
       assert.ok(["2,1,3","3,1,4"].includes([a,b,k].join()));
     }

@@ -17,8 +17,15 @@ inductive CountEvidence (a b k : Nat) where
   | allEscape (proof : (∀ n, 0 < n → Escapes a b k n) ∧ InfiniteEscape a b k) (source : Name)
   | infiniteCycles (proof : InfinitelyManyCyclesNoEscape a b k) (source : Name)
 
+-- A lower bound on one count, with evidence at this cell.
+structure Bound (p : Nat → Prop) where
+  value : Nat
+  proof : p value
+  source : Name
+
 structure Checked (a b k : Nat) where
   counts : Option (CountEvidence a b k) := none
+  cycleBound : Option (Bound (AtLeastCycles a b k)) := none
   cycle : Option (Answer (∃ n, PeriodicStart a b k n)) := none
   escape : Option (Answer (∃ n, 0 < n ∧ Escapes a b k n)) := none
   periodic : Option (Answer (∀ n, 0 < n → ∃ t, PeriodicStart a b k (orbit a b k n t))) := none
@@ -82,8 +89,23 @@ def baseline : (a b k : Nat) → Checked a b k
         ``odd_orbit_diverges_of_sum_odd
     else {}
 
+-- Whether the evidence fixes the cycle count, so a lower bound adds nothing.
+def knowsCycles : Option (CountEvidence a b k) → Bool
+  | some (.claim .infiniteEscape _ _) | some (.claim .noEscape _ _) | none => false
+  | some _ => true
+
+-- Bound the cycle count from below when no evidence fixes it. The search proposes
+-- cycles; the check proves they are periodic and pairwise disjoint.
+def withCycleBound (r : Checked a b k) : Checked a b k :=
+  if knowsCycles r.counts then r else
+  let cs := CountBounds.findCycles a b k
+  if h : cs.length > 0 ∧ CountBounds.checkCycles a b k cs = true then
+    { r with cycleBound := some ⟨cs.length, CountBounds.atLeastCycles_of_check h.2,
+        ``CountBounds.atLeastCycles_of_check⟩ }
+  else r
+
 -- Retain individual answers and prefer exact certificates over partial counts.
-def checked (a b k : Nat) : Checked a b k :=
+def exact (a b k : Nat) : Checked a b k :=
   let r := baseline a b k
   if r.counts.isSome then r
   else if h : 1 < a ∧ 2 ≤ k ∧ validTrap a b k (trapSet a b k) = true then
@@ -94,6 +116,8 @@ def checked (a b k : Nat) : Checked a b k :=
       { r with counts := some (.claim .infiniteEscape
           (checked_infinite_escape h.1 h.2.1 h.2.2) ``checked_infinite_escape) }
   else r
+
+def checked (a b k : Nat) : Checked a b k := withCycleBound (exact a b k)
 
 -- Executable calculations from docs/behavior.md. These are never marked checked.
 def additiveCycles (b k g : Nat) : Nat := Id.run do
@@ -173,6 +197,20 @@ def cell (a b k : Nat) : Json :=
     | none => literature a b k
     | some (.infiniteCycles _ src) => (pair "∞" "0" "verified"
         "Division reaches a nonmultiple m. Each pair m and km forms a cycle. Taking m = ki + 1 gives infinitely many disjoint cycles.").setObjVal! "source" (toJson src.getString!)
+  -- A Lean lower bound fills a missing cycle count. Written or conjectured pairs keep
+  -- their own status; the cycle question still shows the Lean answer.
+  let counts := match r.cycleBound with
+    | some bound =>
+      if counts == Json.null || (counts.getObjValD "status" == toJson "partial" &&
+          counts.getObjValD "c" == Json.null) then
+        let base := if counts == Json.null then
+          (partialCount none none "No exact count is known.").setObjVal!
+            "source" (toJson bound.source.getString!) else counts
+        let implied := (base.getObjValD "implied").setObjVal! "cycle" (toJson true)
+        ((base.setObjVal! "cMin" (toJson (toString bound.value))).setObjVal!
+          "boundSource" (toJson bound.source.getString!)).setObjVal! "implied" implied
+      else counts
+    | none => counts
   Json.mkObj [("a", toJson a), ("b", toJson b), ("k", toJson k), ("counts", counts),
     ("cycle", answer r.cycle), ("escape", answer r.escape),
     ("periodic", answer r.periodic), ("odd", answer r.odd)]
