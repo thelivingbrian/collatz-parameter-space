@@ -9,6 +9,12 @@ The experiment uses the unaccelerated map on positive integers:
 
 The parameter domain is a ≥ 1, b ≥ 0, and k ≥ 2. The point (3, 1, 2) is the classical Collatz map. The Lean implementation uses natural numbers, so positivity and valid parameters are part of the experiment's domain, not implicit restrictions of the function.
 
+## Research goal: one cycle and one escaping tail
+
+Find a triple `(a, b, k)` with exactly one positive cycle and exactly one escaping tail class, or prove that no such triple exists in the stated parameter domain. Write this target as `(c, e) = (1, 1)`. Cycles are counted up to rotation. Two escaping starts count as the same tail if some iterate of one equals some iterate of the other, not necessarily at the same step.
+
+A successful existence proof must identify the cycle and an escaping start and show that every positive start eventually meets one of those two orbits. Finding examples of both behaviors, or seeing no others in a finite search, does not establish the exact counts. This is a project target, not a claim that such a triple is known or that the problem is open in the literature.
+
 ## Build
 
 Install [Lean via Elan](https://lean-lang.org/install/) and run:
