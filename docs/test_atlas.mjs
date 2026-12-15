@@ -43,7 +43,7 @@ assert.equal(finite.status,"verified");
 assert.equal(finite.source,"two_four_exact_counts");
 assert.deepEqual(finite.implied,{cycle:false,escape:true,periodic:false,odd:true});
 
-// Test the actual browser helpers even before a partial claim enters the grid.
+// Test the actual browser helpers with missing coordinates on each side.
 const {parseCount,countsLabel,matchesCount}=runInNewContext(
   script.slice(script.indexOf("const parseCount="),script.indexOf("for(const cell of cells)")) +
   "\n({parseCount,countsLabel,matchesCount})");
@@ -62,6 +62,50 @@ assert.equal(classical.counts.status, "conjectured");
 assert.equal(classical.cycle.yes, true);
 assert.equal(classical.periodic, null);
 assert.equal(rows.get("5,2,2").odd.yes, true);
+
+// Independently follow each residue until zero or its first repeated state.
+function trapped(a,b,k,r){
+  const seen=new Set();
+  while(r!==0 && !seen.has(r)){
+    seen.add(r);
+    r=(a*r+b)%k;
+  }
+  return r!==0;
+}
+const byModulus=[];
+for(let k=2;k<=10;k++){
+  let certified=0;
+  for(let a=2;a<=11;a++) for(let b=0;b<=10;b++){
+    const {counts}=rows.get([a,b,k].join());
+    const residues=Array.from({length:k-1},(_,i)=>trapped(a,b,k,i+1));
+    if(!residues.some(Boolean))continue;
+    certified++;
+    assert.equal(counts.e,"∞");
+    if(residues.every(Boolean)){
+      assert.equal(counts.status,"verified");
+      assert.equal(counts.c,"0");
+      assert.equal(counts.source,"checked_all_escape");
+    }else if(counts.status==="partial"){
+      assert.equal(counts.c,null);
+      assert.equal(counts.source,"checked_infinite_escape");
+      assert.deepEqual(counts.implied,{cycle:null,escape:true,periodic:false,odd:null});
+    }else{
+      assert.ok(["2,1,3","3,1,4"].includes([a,b,k].join()));
+    }
+  }
+  byModulus.push(certified);
+}
+assert.deepEqual(byModulus,[55,77,85,88,93,99,90,83,99]);
+for(const [id,source] of [["2,1,3","two_one_three_counts"],["3,1,4","three_one_four_counts"]]){
+  const {counts}=rows.get(id);
+  assert.deepEqual([counts.status,counts.c,counts.e,counts.source],["verified","1","∞",source]);
+}
+for(const id of ["2,1,2","4,1,2","3,0,2","3,2,2","3,1,3"]){
+  const {counts}=rows.get(id);
+  assert.deepEqual([counts.status,counts.c,counts.e],["verified","0","∞"]);
+}
+for(let k=3;k<=10;k++)assert.equal(rows.get([3,1,k].join()).counts.e,"∞");
+assert.equal(rows.get("3,1,5").counts.status,"partial");
 
 // Exercise the same integer arithmetic that produces the SVG.
 const trace = runInNewContext(script.slice(script.indexOf("function orbitTrace("),
