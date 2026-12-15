@@ -39,4 +39,6 @@ See [the benchmark protocol](docs/benchmark.md) for how to record and interpret 
 
 ## Interactive atlas
 
+[Open the live Collatz Proof Atlas](https://thelivingbrian.github.io/collatz-parameter-space/).
+
 Download or check out [`docs/atlas.html`](docs/atlas.html) and open it in a browser. Select a modulus to explore its `(a, b)` slice, then select a cell to inspect the checked result or imported attempts. It works offline and does not send run data anywhere. See the [run-log format](docs/benchmark.md#atlas-run-logs) to load results.
