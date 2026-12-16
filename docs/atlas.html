@@ -30,8 +30,34 @@ button:hover,select:hover,.link-button:hover{border-color:var(--teal)}
 :focus-visible{outline:3px solid #3972c9;outline-offset:2px}
 .layout{display:grid;grid-template-columns:minmax(0,1.48fr) minmax(390px,1fr);gap:18px;align-items:start}
 .panel{min-width:0;background:white;border:1px solid var(--line);padding:20px;border-radius:16px;box-shadow:0 3px 8px #172f4605}
-.tools{margin-bottom:14px;padding:12px 18px}
+.tools{margin-bottom:14px;padding:12px 18px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
 .tools summary{width:fit-content}
+#search[open]{width:100%}
+#target-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#eef8f6;color:var(--teal);border-color:#b3dbd3}
+#target-total{font-size:12px;font-variant-numeric:tabular-nums}
+#target-toggle:hover,#target-toggle[aria-pressed=true]{background:var(--teal);color:white}
+#target-control{margin-top:12px;background:#f5f8fb;border-radius:9px;padding:10px 12px}
+#target-control .toolbar{gap:5px}
+#target-control select,#target-control button{font-size:13px;padding:5px 7px}
+#target-control .row{margin-top:7px}
+#target-control details{margin-top:6px}
+#target-control summary{font-size:13px}
+#target-control details p{color:var(--sub);font-size:13px}
+#target-control:not([hidden]) + .map table{min-width:0}
+#target-legend .mark{min-width:20px}
+.text-action{background:none;border:0;padding:0!important;color:var(--teal);text-decoration:underline;text-underline-offset:3px}
+.target-note{margin-top:12px;border-left:3px solid var(--line);padding-left:10px;font-size:13px}
+.target-note p{margin:5px 0 0}
+.target-note .toolbar{margin-top:6px}
+.target-note button{padding:2px 7px;font-size:12px}
+.candidate{color:white;background:var(--teal)}
+.scaled{color:#005952;background:#cdece6}
+.power{color:#fff;background:#6d4198}
+.bound{color:#4b2873;background:#e9e2fa}
+.written{color:#184c89;background:#dbeafd}
+.excluded{color:#51657a;background:#edf1f5}
+.cell.outside{background:#f0f3f6;color:#657789}
+.cell.in-filter{border:1px solid currentColor}
 .toolbar{gap:8px}
 #count-results{max-height:170px;overflow:auto;list-style:none;padding:0;display:flex;gap:5px;flex-wrap:wrap;margin:0}
 #count-results [aria-pressed=true]{background:#d5eee8}
@@ -86,6 +112,10 @@ footer details{margin:10px 0}
 @media(max-width:600px){
 main{padding:12px 7px}header{margin:4px 6px 14px}h1{font-size:20px}
 .panel{padding:10px}.map{grid-template-columns:36px minmax(0,1fr);gap:2px}
+#target-toggle{width:100%;gap:6px}
+#target-control{padding:8px}
+#target-filter{width:100%}
+#target-result{flex:1;min-width:0}
 table{border-spacing:2px;min-width:302px}th:first-child{width:21px}
 .cell{height:29px;font-size:10px;border-radius:4px}
 .rail output{font-size:12px}.rail{padding-top:4px}#ticks{font-size:10px}
@@ -102,7 +132,8 @@ table{border-spacing:2px;min-width:302px}th:first-child{width:21px}
 <circle cx="23" cy="7" r="3" fill="#fac372"/></svg>Collatz Proof Atlas</h1>
 <nav><a href="#guide" id="help">How to read</a><a href="https://github.com/thelivingbrian/collatz-parameter-space">GitHub</a></nav>
 </header>
-<details class="panel tools" id="search">
+<div class="panel tools">
+<details id="search">
 <summary>Find by orbit counts (c, e)</summary>
 <div>
 <p class="muted">Search all slices by cycles up to rotation (c) and escaping tails up to eventual meeting (e).</p>
@@ -118,11 +149,29 @@ table{border-spacing:2px;min-width:302px}th:first-child{width:21px}
 <p id="count-summary" class="muted" role="status"></p>
 <ul id="count-results" aria-label="Matching triples"></ul>
 </div></details>
+<button type="button" id="target-toggle" aria-pressed="false" aria-controls="target-control grid">
+<span>Explore (1,1)</span><span id="target-total"></span>
+</button>
+</div>
 <div class="layout">
 <section class="panel" aria-labelledby="map-title">
 <div class="row"><h2 id="map-title">Parameter space</h2>
-<select id="view" aria-label="Color by"><option value="counts">Orbit counts</option><option value="claims">Proof questions</option></select></div>
+<select id="view" aria-label="Color by"><option value="counts">Orbit counts</option><option value="target">(1,1) search</option><option value="claims">Proof questions</option></select></div>
 <div id="question-control" hidden><select id="claim" aria-label="Question"></select></div>
+<div id="target-control" hidden>
+<div class="toolbar">
+<select id="target-filter" aria-label="Filter the (1,1) search across all moduli"></select>
+<button id="target-prev" aria-label="Previous matching triple">←</button>
+<select id="target-result" aria-label="Matching triple across all moduli"></select>
+<button id="target-next" aria-label="Next matching triple">→</button>
+</div>
+<div class="row muted"><span id="target-position" role="status"></span>
+<button type="button" class="text-action" id="target-example">Inspect (6,4,4)</button></div>
+<details><summary>How the search narrows the grid</summary>
+<p id="target-breakdown"></p>
+<p>In a separate sweep of 999,900 triples with parameters up to 100, Python found 93,465 modular exclusions after the earlier filters. <a id="target-notes">Read the findings</a></p>
+</details>
+</div>
 <div class="map">
 <div class="rail"><output id="modulus" for="slice"></output>
 <span class="track"><input id="slice" type="range" aria-label="Modulus k" min="2" step="1"><span id="ticks" aria-hidden="true"></span></span></div>
@@ -135,6 +184,7 @@ table{border-spacing:2px;min-width:302px}th:first-child{width:21px}
 <span><i class="mark conjectured"></i> Conjectured</span>
 <span><i class="mark unevaluated"></i> Unknown</span>
 </div>
+<div id="target-legend" class="legend" aria-label="(1,1) search legend" hidden></div>
 <div id="claim-legend" class="legend" aria-label="Proof-search legend" hidden>
 <span><span class="mark known">✓</span> Lean-verified yes</span>
 <span><span class="mark refuted">×</span> Lean-verified no</span>
@@ -150,6 +200,7 @@ table{border-spacing:2px;min-width:302px}th:first-child{width:21px}
 <section class="panel" id="details" aria-labelledby="detail-title">
 <div class="row"><h2 id="detail-title" aria-live="polite"></h2><span id="badge"></span></div>
 <p id="rule" class="muted"></p>
+<div class="target-note" id="target-note" aria-live="polite"></div>
 <div class="plot">
 <div class="row"><h3>Orbit explorer</h3>
 <select id="scale" aria-label="Vertical scale"><option value="auto">Auto scale</option><option value="linear">Linear</option><option value="log">Logarithmic</option></select></div>
@@ -168,6 +219,7 @@ table{border-spacing:2px;min-width:302px}th:first-child{width:21px}
 <details id="guide"><summary>How to read the atlas</summary>
 <p>B(a, b, k) = (c, e) counts positive cycles up to rotation and escaping tails up to eventual meeting. ∞ means countably infinite. A ? inside a pair marks a missing count, and ≥n marks a Lean-verified lower bound on a missing count. Choose Partial (Lean) in the search and leave the missing count set to Any. A dot means no result is recorded. Select a cell or use the arrow keys, then hover over the plot or use its arrow keys to inspect each step.</p>
 <p>Lean checks the registered proofs during the build. A written proof establishes counts outside the formal registry. The proof questions distinguish individual Lean results from answers inferred from counts. A plot shows one finite run and cannot establish escape.</p>
+<p><strong>Explore (1,1)</strong> looks for one positive cycle and one escaping tail. The filter highlights matching cells across the atlas. Use the arrows beside the triple to move between matches across moduli. You can still inspect any cell. Each open group has one representative and may include scaled cases with the same finite counts. An open cell has survived the listed tests. Only a proof covering every positive start can confirm (1,1).</p>
 </details>
 <details><summary>Import a proof-search log</summary>
 <div class="toolbar">
@@ -210,7 +262,7 @@ if(!raw.startsWith("{")){
   byId("map-title").textContent="Run python3 docs/build_atlas.py and open _site/index.html.";
   throw new Error("Atlas data has not been built");
 }
-const {cells,links}=JSON.parse(raw);
+const {cells,links,revision}=JSON.parse(raw);
 const A=Math.max(...cells.map(x=>x.a)), B=Math.max(...cells.map(x=>x.b)), K=Math.max(...cells.map(x=>x.k));
 const countStates = {
   verified:["✓","Lean verified"],partial:["?","Partial (Lean)"],documented:["✓","Written proof"],
@@ -227,9 +279,36 @@ function matchesCount(x,c,e,proof){
   return (!c || c===String(x.c)) && (!e || e===String(x.e)) &&
     (!proof || proof===x.status || (proof==="proven" && ["verified","documented"].includes(x.status)));
 }
+// The (1,1) search includes cells with no known coordinate. It never changes
+// the count catalog or uses imported attempts to eliminate a candidate.
+const targetStates={
+  candidate:["?","Open representative"],scaled:["≈","Scaled candidate"],
+  power:["M","Modular exclusion"],bound:["≥2","Cycle bound"],
+  written:["W","Written filter"],excluded:["×","Excluded by counts"],
+  match:["✓","Proven (1,1)"]
+};
+function targetState({a,b,k,oneOne}){
+  if(oneOne.kind==="open")return oneOne.representative.join() === [a,b,k].join() ? "candidate" : "scaled";
+  return oneOne.kind==="count" ? "excluded" : oneOne.kind;
+}
+function matchesTarget(cell,filter){
+  const state=targetState(cell);
+  if(filter==="all")return true;
+  if(filter==="open")return cell.oneOne.kind==="open";
+  // One modular exclusion also has a cycle bound among the 126 cells.
+  if(filter==="bound")return state==="bound" || (state==="power" && Number(cell.counts?.cMin)>1);
+  if(filter==="ruledOut")return !["candidate","scaled","match"].includes(state);
+  return state===filter;
+}
+const groups=new Map();
 for(const cell of cells){
   const {a,b,k,counts}=cell, id=key(a,b,k);
   registry.set(id,cell);
+  if(cell.oneOne.kind==="open"){
+    const group=cell.oneOne.representative.join();
+    if(!groups.has(group))groups.set(group,[]);
+    groups.get(group).push(cell);
+  }
   if(counts)countCatalog.set(id,{a,b,k,...counts,c:parseCount(counts.c),e:parseCount(counts.e),
     cMin:parseCount(counts.cMin??null),eMin:parseCount(counts.eMin??null)});
 }
@@ -237,9 +316,15 @@ function baseline(a,b,k,claim){
   const check=registry.get(key(a,b,k))[fields[claim]];
   return check && {state:check.yes?"known":"refuted",source:check.source};
 }
-function sourceLink(source){
-  const link=node("a",source+"");
-  link.href="https://github.com/thelivingbrian/collatz-parameter-space/blob/"+links[source];
+const repoBase="https://github.com/thelivingbrian/collatz-parameter-space/blob/";
+function sourceLink(source,label=source){
+  const link=node("a",label);
+  link.href=repoBase+links[source];
+  return link;
+}
+function noteLink(path,label){
+  const link=node("a",label);
+  link.href=repoBase+revision+"/docs/"+path;
   return link;
 }
 byId("help").onclick=()=>{byId("guide").open=true;};
@@ -287,6 +372,79 @@ function parseLog(raw){
   });
   return {id:data.runId,claim:data.claim,records:result,count:data.records.length};
 }
+function showTarget(cell){
+  const {a,b,k,oneOne,counts}=cell, state=targetState(cell), box=byId("target-note");
+  const badge=node("span"), line=node("p");
+  badge.className="badge "+state;
+  box.replaceChildren(badge,line);
+  if(oneOne.kind==="open"){
+    const members=groups.get(oneOne.representative.join());
+    badge.textContent="(1,1) open · "+(state==="scaled"?"Scaled case":"Representative");
+    line.append(counts?.status==="conjectured" ? "Conjectured counts leave (1,1) open." :
+      "No exclusion applies. The exact pair remains unknown.");
+    if(members.length>1){
+      const nav=node("div");
+      nav.className="toolbar";
+      nav.append(node("span",state==="scaled" ? "Representative" : "Equivalent cases"));
+      const others=state==="scaled" ? [registry.get(key(...oneOne.representative))] : members.filter(m=>m!==cell);
+      for(const other of others){
+        const button=node("button","("+[other.a,other.b,other.k].join(",")+")");
+        button.onclick=()=>visitTarget(other);
+        nav.append(button);
+      }
+      const [baseA,baseB]=oneOne.representative;
+      if(members.some(m=>m.a!==baseA))nav.append(sourceLink("forced_scale_iff","Forced divisions"));
+      if(members.some(m=>m.b*baseA!==baseB*m.a))
+        nav.append(sourceLink("offset_scale_iff","Offset scaling"));
+      box.append(nav);
+    }
+    if(a===6 && b===4 && k===4){
+      line.replaceChildren("All starts through 78 reach 1 or 274 within 549 steps. Start 15 reaches 274 in 14 steps. ",
+        sourceLink("six_four_four_prefix","Lean proof"));
+      const more=node("p","If 15 escapes, it remains to show that starts from 79 onward in 13 residue classes modulo 48 meet smaller starts. ");
+      more.append(sourceLink("six_four_four_iff","Conditional theorem"));
+      const runs=node("p","In 100,000 steps each, the orbits from 15 and 79 neither met nor reached the cycle. Escape is unproved. ");
+      runs.append(noteLink("one-one-search.md#why-the-start-79-matters","Search notes"));
+      const nav=node("div");
+      nav.className="toolbar";
+      nav.append(node("span","Plot start"));
+      for(const n of [1,15,79]){
+        const button=node("button",n);
+        button.onclick=()=>{byId("start").value=n;drawOrbit();};
+        nav.append(button);
+      }
+      box.append(more,runs,nav);
+    }
+  }else if(state==="power"){
+    const [d,r,x]=oneOne.witness;
+    badge.textContent="(1,1) ruled out · Lean verified";
+    line.append("The value of n"+(r===2?"²":r===3?"³":"^"+r)+" modulo "+d+" stays constant. Starts "+
+      d+", 1 and "+x+" have values 0, 1 and "+(x**r%d)+", so their orbits cannot meet. ",
+      sourceLink(oneOne.source,"Modular proof"));
+    if(Number(counts?.cMin)>1)line.append(". Lean also verifies at least "+counts.cMin+" cycles.");
+  }else if(state==="bound"){
+    badge.textContent="(1,1) ruled out · Cycle bound";
+    line.append("Lean verifies at least "+counts.cMin+" distinct cycles. ",sourceLink(counts.boundSource,"Cycle proof"));
+  }else if(state==="written"){
+    badge.textContent="(1,1) ruled out · Written argument";
+    const text={
+      "injective return":"The return map is injective. A single escaping tail would leave no cycle.",
+      "zero offset":"With zero offset, one escaping orbit would give infinitely many disjoint tails.",
+      "three or more invariant classes":"The greatest common divisor of n and "+oneOne.divisor+
+        " stays constant and takes at least three values. Orbits with different values cannot meet."
+    };
+    const anchor=oneOne.divisor?"an-independent-arithmetic-restriction":"when-can-s-be-injective";
+    line.append(text[oneOne.reason]+" ",noteLink("single-tail.md#"+anchor,"Read the argument"));
+  }else{
+    const written=counts.status==="documented";
+    badge.textContent=(state==="match"?"(1,1) confirmed":"(1,1) ruled out")+" · "+(written?"Written count":"From Lean counts");
+    if(state!=="match"){
+      const cycles=counts.c!=null && counts.c!=="1";
+      line.append((cycles?"Cycle count":"Escaping tail count")+" = "+(cycles?counts.c:counts.e)+". ");
+    }
+    line.append(written ? noteLink("behavior.md#exact-count-certificates","Count proof") : sourceLink(counts.source,"Count proof"));
+  }
+}
 function showDetails(){
   const {a,b,k}=selection;
   const entry=countCatalog.get(key(a,b,k));
@@ -296,6 +454,7 @@ function showDetails(){
   badge.className="badge "+kind;
   badge.textContent=countStates[kind][1];
   byId("rule").textContent="Divide by "+k+" when divisible. Otherwise use "+(a===1?"":a)+"n"+(b?" + "+b:"")+".";
+  showTarget(registry.get(key(a,b,k)));
   drawOrbit();
   const box=byId("detail-text");
   box.replaceChildren();
@@ -320,9 +479,7 @@ function showDetails(){
     box.append(p);
   }
   if(kind==="documented"){
-    const source=node("a","Read the count proof");
-    source.href="https://github.com/thelivingbrian/collatz-parameter-space/blob/main/docs/behavior.md#exact-count-certificates";
-    box.append(source);
+    box.append(noteLink("behavior.md#exact-count-certificates","Read the count proof"));
   }
   const related=node("ul");
   for(const c of Object.keys(claims)){
@@ -348,11 +505,15 @@ function render(focus=false){
   for(const result of byId("count-results").querySelectorAll("button")){
     result.setAttribute("aria-pressed",String(result.dataset.key===key(selection.a,selection.b,selection.k)));
   }
-  const countView=selectedView==="counts";
-  const labels=countView ? countStates : states;
+  const countView=selectedView==="counts", targetView=selectedView==="target";
+  const labels=countView ? countStates : targetView ? targetStates : states;
   byId("count-legend").hidden=!countView;
-  byId("claim-legend").hidden=countView;
-  byId("question-control").hidden=countView;
+  byId("claim-legend").hidden=selectedView!=="claims";
+  byId("question-control").hidden=selectedView!=="claims";
+  byId("target-control").hidden=!targetView;
+  byId("target-legend").hidden=!targetView;
+  byId("target-toggle").setAttribute("aria-pressed",String(targetView));
+  if(targetView)syncTarget();
   byId("modulus").textContent="k="+selection.k;
   byId("ticks").replaceChildren(...Array.from({length:K-1},(_,i)=>node(i+2===selection.k?"b":"span",i+2)));
   const grid=byId("grid"), head=node("tr");
@@ -364,17 +525,25 @@ function render(focus=false){
   for(let b=0;b<=B;b++){
     const row=node("tr"), th=node("th",b);th.scope="row";row.append(th);
     for(let a=1;a<=A;a++){
-      const entry=countView ? countCatalog.get(key(a,b,selection.k)) : null;
-      const s=countView ? (entry?.status || "unevaluated") : status(a,b,selection.k);
+      const id=key(a,b,selection.k), cell=registry.get(id);
+      const entry=countView ? countCatalog.get(id) : null;
+      const s=countView ? (entry?.status || "unevaluated") : targetView ? targetState(cell) : status(a,b,selection.k);
       const selected=a===selection.a && b===selection.b;
       const pair=entry ? pairLabel(entry,",") : "";
       counts[s]++;
-      if(!countView && attempts(a,b,selection.k).length)tried++;
+      if(selectedView==="claims" && attempts(a,b,selection.k).length)tried++;
       const mark=pair ? pair+(s==="conjectured"?"?":"") : labels[s][0];
       const td=node("td"), el=node("button",mark);
       el.type="button";el.className="cell "+s+(countView?" count-cell":"");el.tabIndex=selected?0:-1;
       el.setAttribute("aria-pressed",String(selected));
-      el.setAttribute("aria-label","a "+a+", b "+b+", k "+selection.k+": "+labels[s][1]+(pair?" ("+pair+")":""));
+      let label="a "+a+", b "+b+", k "+selection.k+": "+labels[s][1]+(pair?" ("+pair+")":"");
+      if(targetView && targetFilter.value!=="all"){
+        const match=matchesTarget(cell,targetFilter.value);
+        el.classList.add(match?"in-filter":"outside");
+        label+=match?", matches filter":", outside filter";
+      }
+      el.setAttribute("aria-label",label);
+      el.title=label;
       if(selected)chosen=el;
       el.addEventListener("click",()=>{Object.assign(selection,{a,b});render(true); revealPlot();});
       el.addEventListener("keydown",event=>{
@@ -393,6 +562,8 @@ function render(focus=false){
   grid.tBodies[0].replaceChildren(body);
   byId("summary").textContent=countView
     ? counts.verified+" verified · "+counts.partial+" partial · "+counts.documented+" written · "+counts.conjectured+" conjectured · "+counts.unevaluated+" unknown"
+    : targetView ? "At k="+selection.k+" · "+(counts.candidate+counts.scaled)+" open · "+counts.candidate+
+      " representatives · "+(matches.filter(m=>m.k===selection.k).length)+" cells match the filter"
     : "This slice: "+(counts.known+counts.refuted)+" Lean-checked · "+(counts.derivedYes+counts.derivedNo)+
       " answered by count proofs · "+tried+" with imported attempts · "+counts.none+" with no recorded result";
   updateTemplate();
@@ -402,6 +573,71 @@ function render(focus=false){
 const viewSelect=byId("view");
 viewSelect.value=selectedView;
 viewSelect.addEventListener("change",()=>{selectedView=viewSelect.value;render();});
+const targetFilter=byId("target-filter"), targetResult=byId("target-result");
+const filters={all:"All cells",open:"Remaining candidates",candidate:"One per group",
+  scaled:"Scaled cases",power:"Modular exclusions",bound:"Cycle bounds",written:"Written filters",ruledOut:"All exclusions"};
+const totals={};
+for(const [value,label] of Object.entries(filters)){
+  const count=cells.filter(cell=>matchesTarget(cell,value)).length;
+  totals[value]=count;
+  const option=node("option",label+" ("+count+")");
+  option.value=value;
+  option.disabled=!count;
+  targetFilter.append(option);
+}
+for(const [state,[mark,label]] of Object.entries(targetStates)){
+  if(!cells.some(cell=>targetState(cell)===state))continue;
+  const item=node("span"), icon=node("span",mark);
+  icon.className="mark "+state;
+  item.append(icon," "+label);
+  byId("target-legend").append(item);
+}
+byId("target-total").textContent=totals.open+" open · "+groups.size+" groups";
+const overlap=cells.filter(cell=>matchesTarget(cell,"power") && matchesTarget(cell,"bound")).length;
+byId("target-breakdown").textContent="Of "+totals.all.toLocaleString("en-US")+" cells, "+
+  (totals.open+totals.bound+totals.power-overlap)+" remain after the count and written filters. "+
+  "Cycle bounds rule out "+totals.bound+" and modular proofs rule out "+totals.power+
+  ", with "+overlap+" in both sets. The "+totals.open+" remaining cells form "+groups.size+
+  " groups under scaling. Each group shares the same finite count statements.";
+byId("target-notes").href=repoBase+revision+"/docs/one-one-search.md";
+let matches=[], activeFilter;
+function syncTarget(){
+  if(activeFilter!==targetFilter.value){
+    activeFilter=targetFilter.value;
+    matches=cells.filter(cell=>matchesTarget(cell,activeFilter));
+    const placeholder=node("option","Outside filter");
+    placeholder.disabled=true;
+    targetResult.replaceChildren(placeholder,...matches.map(({a,b,k})=>node("option","("+[a,b,k].join(", ")+")")));
+  }
+  const index=matches.indexOf(registry.get(key(selection.a,selection.b,selection.k)));
+  targetResult.selectedIndex=index+1;
+  byId("target-position").textContent=index===-1 ? "Outside filter · "+matches.length+" matches" :
+    (index+1)+" of "+matches.length+" across all moduli";
+}
+function visitTarget({a,b,k}){
+  Object.assign(selection,{a,b,k});
+  select.value=k;
+  render();
+}
+byId("target-toggle").onclick=()=>{
+  byId("search").open=false;
+  selectedView=viewSelect.value=selectedView==="target"?"counts":"target";
+  render();
+};
+function applyTargetFilter(){
+  syncTarget();
+  if(targetResult.selectedIndex===0 && matches.length)visitTarget(matches[0]);
+  else render();
+}
+targetFilter.onchange=applyTargetFilter;
+targetResult.onchange=()=>visitTarget(matches[targetResult.selectedIndex-1]);
+byId("target-prev").onclick=()=>visitTarget(matches[targetResult.selectedIndex<=1?matches.length-1:targetResult.selectedIndex-2]);
+byId("target-next").onclick=()=>visitTarget(matches[targetResult.selectedIndex%matches.length]);
+byId("target-example").onclick=()=>{
+  targetFilter.value="open";
+  visitTarget(registry.get(key(6,4,4)));
+  revealPlot();
+};
 const claimSelect=byId("claim");
 for(const [key,label] of Object.entries(claims)){
   const option=node("option",label);option.value=key;claimSelect.append(option);
@@ -458,6 +694,19 @@ byId("count-form").addEventListener("submit",event=>{
   byId("count-summary").textContent=matches.length
     ? matches.length+" "+(proof?proof+" ":"")+"match"+(matches.length===1?"":"es")+" across all displayed moduli."
     : "No matches for this filter. This is not a proof that the pair is impossible.";
+  if(!matches.length && c==="1" && e==="1" && totals.open){
+    const explore=node("button","View "+totals.open+" remaining candidates");
+    explore.type="button";
+    explore.className="text-action";
+    explore.onclick=()=>{
+      byId("search").open=false;
+      selectedView=viewSelect.value="target";
+      targetFilter.value="open";
+      applyTargetFilter();
+      targetFilter.focus();
+    };
+    byId("count-summary").append(" ",explore);
+  }
   const entries=document.createDocumentFragment();
   for(const entry of matches){
     const {a,b,k,status}=entry;

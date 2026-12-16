@@ -64,6 +64,7 @@ def baseline : (a b k : Nat) → Checked a b k
   | 1, 0, k =>
     if hk : 2 ≤ k then loopOne (identity_periodic k hk) ``identity_periodic else {}
   | 3, 1, 2 => loopOne classical_periodic ``classical_periodic
+  | 6, 4, 4 => loopOne OneOneSearch.six_four_four_cycle ``OneOneSearch.six_four_four_cycle
   | 1, 3, 2 => withCoverage (loopOne one_three_periodic_one ``one_three_periodic_one)
       one_three_all_eventually_periodic ``one_three_all_eventually_periodic
   | 2, 1, 3 =>
@@ -257,6 +258,15 @@ def answer {p : Prop} (item : Option (Answer p)) : Json :=
   | none => Json.null
   | some h => Json.mkObj [("yes", toJson h.yes), ("source", toJson h.source.getString!)]
 
+-- Excluding one proposed pair need not determine either coordinate.
+-- Keep this evidence separate even when the cell already has a cycle bound.
+def oneOneAnswer : (a b k : Nat) → Option (Answer (HasExactCounts a b k 1 1))
+  | 9, 7, 2 | 11, 7, 2 | 9, 5, 4 | 9, 7, 4 | 9, 7, 8 | 4, 5, 9 | 4, 7, 9 | 4, 10, 9 =>
+    some ⟨false, by
+      obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈⟩ := OneOneSearch.grid_exclusions
+      assumption, ``OneOneSearch.grid_exclusions⟩
+  | _, _, _ => none
+
 def cell (a b k : Nat) : Json :=
   let r := checked a b k
   let counts := match r.counts with
@@ -288,6 +298,7 @@ def cell (a b k : Nat) : Json :=
       else counts
     | none => counts
   Json.mkObj [("a", toJson a), ("b", toJson b), ("k", toJson k), ("counts", counts),
+    ("oneOne", answer (oneOneAnswer a b k)),
     ("cycle", answer r.cycle), ("escape", answer r.escape),
     ("periodic", answer r.periodic), ("odd", answer r.odd)]
 

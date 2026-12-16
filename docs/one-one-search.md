@@ -59,6 +59,13 @@ after each affine step. `offset_scale_iff` shows that multiplying just
 pair of counts. The grid totals combine the existing written filters,
 Lean results, and a Python tally.
 
+In the [atlas](https://thelivingbrian.github.io/collatz-parameter-space/),
+choose **Explore (1,1)**. **Cycle bounds** and **Modular exclusions**
+apply to the 126 cells left by the earlier filters. The cell `(11,7,2)`
+appears in both lists. **One per group** shows the 49 representatives.
+Select a representative to visit its scaled cases. The orbit count
+search continues to use the original count evidence.
+
 ## Why the start 79 matters
 
 The [search script](one_one_search.py) screened 999,900 triples with
@@ -67,6 +74,11 @@ filters, it compared all visited values from starts 1 through 78. It
 stopped a path at a repeat, a meeting, a value exceeding 512 bits, or
 one million steps. It stopped a triple early on finding two cycles or
 two paths reaching the height limit separately.
+
+In this wider sweep, the modular test excluded 93,465 triples after the
+zero-offset, multiplier-one and single-tail filters. This is a Python
+tally using the modular criterion. Lean checks the eight atlas cases
+individually in `grid_exclusions`.
 
 Six triples showed one cycle and one path reaching the height limit.
 `equivalent_cases` proves they all pose the same exact-count question.

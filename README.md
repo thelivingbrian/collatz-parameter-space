@@ -70,6 +70,8 @@ Move the vertical slider to change the modulus while keeping the same multiplier
 
 The grid shows `B(a,b,k) = (c,e)`. Expand **Find by orbit counts** to search all slices, or switch to **Proof questions** for individual claims. A Lean-verified answer to a question can coexist with a conjectured pair. [Written count proofs](docs/behavior.md#exact-count-certificates) and implications from counts have separate labels. [Run logs](docs/benchmark.md#atlas-run-logs) stay in the browser and never change count status.
 
+Choose **Explore (1,1)** to see which cells remain open and why others are ruled out. Filter by **Remaining candidates** or **One per group** to browse across moduli. Select **Modular exclusions** to inspect the eight Lean proofs, or **Inspect (6,4,4)** to plot the starts 1, 15 and 79. This view keeps exclusions separate from exact counts.
+
 ### Build and extend the atlas
 
 With Lean installed, run these commands from the repository root. The build needs Python 3.9+ and the tests use Node 20+.

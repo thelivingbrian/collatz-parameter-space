@@ -1,4 +1,4 @@
-"""Reproduce the (1,1) search without changing the atlas.
+"""Classify atlas cells for the (1,1) search and reproduce the search offline.
 
     python docs/build_atlas.py
     python docs/one_one_search.py --grid --box 100
@@ -38,6 +38,40 @@ def reduced(a, b, k):
     while a % k == 0 and b % k == 0:
         a, b = a // k, b // k
     return a, coprime_part(b, coprime_part(a, k)) if b else 0, k
+
+
+def atlas_finding(cell):
+    """Explain the (1,1) search decision without assigning any orbit counts.
+
+    The Lean export supplies direct exclusions. Python supplies the witness
+    for display, applies the written filters and groups the remaining cells.
+    Finite orbit screens and conjectured counts play no part in this decision.
+    """
+    triple = cell["a"], cell["b"], cell["k"]
+    pair = cell["counts"] or {}
+    if pair.get("status") not in ("verified", "documented", "partial"):
+        pair = {}
+    if pair.get("c") == pair.get("e") == "1":
+        return {"kind": "match"}
+    if any(pair.get(key) not in (None, "1") for key in ("c", "e")):
+        return {"kind": "count"}
+    reason = classify(*triple)
+    if reason != "unresolved":
+        result = {"kind": "written", "reason": reason}
+        if reason == "three or more invariant classes":
+            a, b, k = triple
+            result["divisor"] = coprime_part(b, a * k)
+        return result
+
+    answer = cell["oneOne"]
+    if answer is not None:
+        witness = power_witness(*triple)
+        if answer["yes"] or answer["source"] != "grid_exclusions" or not witness:
+            raise ValueError(f"Unexpected (1,1) evidence for {triple}")
+        return {"kind": "power", "source": answer["source"], "witness": witness}
+    if any(int(pair.get(key) or 0) > 1 for key in ("cMin", "eMin")):
+        return {"kind": "bound"}
+    return {"kind": "open", "representative": reduced(*triple)}
 
 
 def grid():
