@@ -43,9 +43,9 @@ def reduced(a, b, k):
 def atlas_finding(cell):
     """Explain the (1,1) search decision without assigning any orbit counts.
 
-    The Lean export supplies direct exclusions with their witnesses. Python
-    applies the written filters and groups the remaining cells. A cell ruled out
-    by a written filter keeps that reason and also carries any Lean proof.
+    Lean evidence comes first: a modular proof with its witness, then a cycle
+    bound. Python applies the written filters only where Lean excludes nothing,
+    and groups the cells that remain.
     Finite orbit screens and conjectured counts play no part in this decision.
     """
     triple = cell["a"], cell["b"], cell["k"]
@@ -59,19 +59,17 @@ def atlas_finding(cell):
         return {"kind": "match"}
     if any(pair.get(key) not in (None, "1") for key in ("c", "e")):
         return {"kind": "count"}
+    if proof:
+        return {"kind": "power", "proof": proof}
+    if any(int(pair.get(key) or 0) > 1 for key in ("cMin", "eMin")):
+        return {"kind": "bound"}
     reason = classify(*triple)
     if reason != "unresolved":
         result = {"kind": "written", "reason": reason}
         if reason == "three or more invariant classes":
             a, b, k = triple
             result["divisor"] = coprime_part(b, a * k)
-        if proof:
-            result["proof"] = proof
         return result
-    if proof:
-        return {"kind": "power", "proof": proof}
-    if any(int(pair.get(key) or 0) > 1 for key in ("cMin", "eMin")):
-        return {"kind": "bound"}
     return {"kind": "open", "representative": reduced(*triple)}
 
 
@@ -79,7 +77,7 @@ def grid():
     html = Path(__file__).resolve().parents[1] / "_site/index.html"
     data = html.read_text(encoding="utf-8").split('id="registry">', 1)[1]
     cells = json.loads(data.split("</script>", 1)[0])["cells"]
-    remaining, bounds, powers = set(), set(), set()
+    remaining, bounds, modular, written = set(), set(), set(), set()
     for cell in cells:
         triple = cell["a"], cell["b"], cell["k"]
         pair = cell["counts"] or {}
@@ -87,17 +85,23 @@ def grid():
             pair = {}
         if any(pair.get(key) not in (None, "1") for key in ("c", "e")):
             continue
-        if classify(*triple) != "unresolved":
-            continue
         remaining.add(triple)
         if any(int(pair.get(key) or 0) > 1 for key in ("cMin", "eMin")):
             bounds.add(triple)
         if cell["oneOne"]["kind"] == "power":
-            powers.add(triple)
-    survivors = remaining - bounds - powers
-    print("After existing written filters", len(remaining))
-    print("Excluded by atlas lower bounds", len(bounds))
-    print("Modular exclusions", sorted(powers), "overlap", sorted(powers & bounds))
+            modular.add(triple)
+        if classify(*triple) != "unresolved":
+            written.add(triple)
+        elif bool(power_witness(*triple)) != (
+            cell["oneOne"].get("proof", {}).get("source") == "power_not_one_one_of_check"
+        ):
+            # The wider sweep relies on this criterion.
+            raise ValueError(f"Python and Lean disagree on the power rule at {triple}")
+    survivors = remaining - bounds - modular - written
+    print("After orbit counts", len(remaining))
+    print("Excluded by Lean cycle bounds", len(bounds))
+    print("Excluded by Lean modular rules", sorted(modular), "overlap", sorted(modular & bounds))
+    print("Excluded only by written filters", sorted(written - bounds - modular))
     print("Unresolved", len(survivors), "reduced triples", len({reduced(*p) for p in survivors}))
 
 

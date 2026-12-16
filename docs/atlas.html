@@ -295,7 +295,7 @@ function matchesTarget(cell,filter){
   const state=targetState(cell);
   if(filter==="all")return true;
   if(filter==="open")return cell.oneOne.kind==="open";
-  // Modular and cycle-bound exclusions can overlap.
+  // A cell can have both a modular proof and a cycle bound.
   if(filter==="bound")return state==="bound" || (state==="power" && Number(cell.counts?.cMin)>1);
   if(filter==="ruledOut")return !["candidate","scaled","match"].includes(state);
   return state===filter;
@@ -449,11 +449,6 @@ function showTarget(cell){
     };
     const anchor=oneOne.divisor?"an-independent-arithmetic-restriction":"when-can-s-be-injective";
     line.append(text[oneOne.reason]+" ",noteLink("single-tail.md#"+anchor,"Read the argument"));
-    if(oneOne.proof){
-      const lean=node("p","Lean also verifies this exclusion. ");
-      lean.append(...modularProof(oneOne));
-      box.append(lean);
-    }
   }else{
     const written=counts.status==="documented";
     badge.textContent=(state==="match"?"(1,1) confirmed":"(1,1) ruled out")+" · "+(written?"Written count":"From Lean counts");
@@ -613,13 +608,14 @@ for(const [state,[mark,label]] of Object.entries(targetStates)){
 }
 byId("target-total").textContent=totals.open+" open · "+groups.size+" groups";
 const overlap=cells.filter(cell=>matchesTarget(cell,"power") && matchesTarget(cell,"bound")).length;
+const leanTotal=totals.bound+totals.power-overlap;
 byId("target-breakdown").textContent="Of "+grouped(totals.all)+" cells, "+
-  (totals.open+totals.bound+totals.power-overlap)+" remain after the count and written filters. "+
-  "Cycle bounds rule out "+totals.bound+" and modular proofs rule out "+totals.power+
-  ", with "+overlap+" in both sets. The "+totals.open+" remaining cells form "+groups.size+
+  (totals.open+totals.written+leanTotal)+" remain after the orbit counts. Lean rules out "+leanTotal+
+  ": "+totals.power+" by modular proofs and "+totals.bound+" by cycle bounds, with "+overlap+
+  " in both sets. Written arguments alone rule out "+totals.written+" more. The "+totals.open+" remaining cells form "+groups.size+
   " groups under scaling. Each group shares the same finite count statements.";
 byId("target-sweep").textContent="In a separate sweep of "+grouped(sweep.triples)+" triples with parameters up to "+
-  sweep.limit+", Python found "+grouped(sweep.excluded)+" power-invariant exclusions after the earlier filters.";
+  sweep.limit+", Python found "+grouped(sweep.excluded)+" power-invariant exclusions that the written filters miss.";
 byId("target-notes").href=repoBase+revision+"/docs/one-one-search.md";
 let matches=[], activeFilter;
 function syncTarget(){
