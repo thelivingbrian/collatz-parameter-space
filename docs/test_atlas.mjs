@@ -57,9 +57,9 @@ assert.equal(finite.source,"two_four_exact_counts");
 assert.deepEqual(finite.implied,{cycle:false,escape:true,periodic:false,odd:true});
 
 // Test the actual browser helpers with missing coordinates on each side.
-const {parseCount,countsLabel,matchesCount,pairLabel}=runInNewContext(
+const {parseCount,countsLabel,matchesCount,pairLabel,targetState,matchesTarget}=runInNewContext(
   script.slice(script.indexOf("const parseCount="),script.indexOf("for(const cell of cells)")) +
-  "\n({parseCount,countsLabel,matchesCount,pairLabel})");
+  "\n({parseCount,countsLabel,matchesCount,pairLabel,targetState,matchesTarget})");
 assert.equal(pairLabel({c:null,e:Infinity,cMin:2}),"≥2, ∞");
 assert.equal(pairLabel({c:null,e:null,cMin:1}),"≥1, ?");
 assert.equal(pairLabel({c:1,e:null,cMin:null,eMin:null}),"1, ?");
@@ -74,6 +74,70 @@ assert.equal(matchesCount(partial,"0","Infinity",""),false);
 assert.equal(matchesCount(partial,"","","proven"),false);
 assert.equal(matchesCount(partial,"","","verified"),false);
 assert.equal(matchesCount({c:1,e:null,status:"partial"},"1","0",""),false);
+
+// Search status is independent of the orbit count catalog. Check the actual
+// browser predicates, including the overlap between the two new filters.
+const matching=filter=>cells.filter(cell=>matchesTarget(cell,filter));
+const idOf=({a,b,k})=>[a,b,k].join();
+for(const [filter,n] of Object.entries({all:1089,open:95,candidate:49,scaled:46,
+  power:8,bound:24,written:20,ruledOut:994,match:0})){
+  assert.equal(matching(filter).length,n,filter);
+}
+assert.deepEqual(matching("power").map(idOf).sort(),[
+  "9,7,2","11,7,2","9,5,4","9,7,4","9,7,8","4,5,9","4,7,9","4,10,9"
+].sort());
+assert.deepEqual(matching("power").filter(row=>matchesTarget(row,"bound")).map(idOf),["11,7,2"]);
+assert.equal(rows.get("9,5,4").counts,null); // A direct exclusion with no known count.
+assert.equal(rows.get("11,7,2").counts.cMin,"3");
+assert.equal(targetState(rows.get("3,1,2")),"candidate"); // A conjecture cannot exclude a cell.
+assert.equal(targetState(rows.get("6,4,4")),"candidate");
+assert.equal(rows.get("6,4,4").cycle.source,"six_four_four_cycle");
+assert.equal(rows.get("6,4,4").odd.yes,false);
+assert.equal(rows.get("6,4,4").escape,null);
+assert.equal(rows.get("6,4,4").periodic,null);
+for(const name of ["grid_exclusions","six_four_four_prefix","six_four_four_iff",
+                  "forced_scale_iff","offset_scale_iff"]){
+  assert.match(links[name],/\/CollatzParameterSpace\/OneOneSearch\.lean#L\d+$/);
+}
+const gcd=(a,b)=>b===0?a:gcd(b,a%b);
+for(const row of cells){
+  const {a,b,k,counts,oneOne}=row;
+  const id=idOf(row);
+  const pair=counts?.status==="conjectured" ? null : counts;
+  const excludedByCount=[pair?.c,pair?.e].some(x=>x!=null && x!=="1");
+  assert.equal(oneOne.kind==="count",excludedByCount,id);
+  if(excludedByCount)continue;
+  if(oneOne.kind==="written"){
+    assert.ok(["injective return","three or more invariant classes"].includes(oneOne.reason),id);
+    if(oneOne.reason==="three or more invariant classes"){
+      const d=oneOne.divisor;
+      assert.equal(b%d,0,id);
+      assert.equal(gcd(d,a*k),1,id);
+      assert.ok(new Set(Array.from({length:d},(_,i)=>gcd(i+1,d))).size>=3,id);
+    }
+    assert.equal(oneOne.source,undefined);
+    continue;
+  }
+  assert.equal(matchesTarget(row,"bound"),Number(pair?.cMin)>1,id);
+  if(oneOne.kind==="power"){
+    assert.equal(oneOne.source,"grid_exclusions");
+    const [d,r,x]=oneOne.witness;
+    assert.equal(b%d,0,id);
+    assert.equal(a**r%d,1,id);
+    assert.equal(k**r%d,1,id);
+    assert.ok(x>0 && x**r%d>1,id);
+    continue;
+  }
+  if(oneOne.kind==="bound")continue;
+  assert.equal(oneOne.kind,"open",id);
+  // Independently strip only factors allowed by the two scaling theorems.
+  let m=a, n=b;
+  assert.ok(n>0,id);
+  while(m%k===0 && n%k===0){m/=k;n/=k;}
+  for(let d=2;d<=m;d++)if(m%d===0 && gcd(d,k)===1)while(n%d===0)n/=d;
+  assert.deepEqual(oneOne.representative,[m,n,k],id);
+  assert.equal(targetState(rows.get([m,n,k].join())),"candidate",id);
+}
 
 // Independently find cycles from small starts. Each bound must be attained.
 function cyclesFound(a,b,k,starts=60,steps=400){
