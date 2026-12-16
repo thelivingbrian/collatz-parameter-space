@@ -262,7 +262,17 @@ def answer {p : Prop} (item : Option (Answer p)) : Json :=
 -- Try the modular rule at every cell and keep its evidence separate from the counts.
 def oneOneAnswer (a b k : Nat) : Json :=
   match OneOneSearch.findPower a b k with
-  | none => Json.null
+  | none =>
+    match OneOneSearch.findResidue a b k with
+    | none => Json.null
+    | some w =>
+      if h : OneOneSearch.checkResidue a b k w = true then
+        let found : Answer (HasExactCounts a b k 1 1) :=
+          ⟨false, OneOneSearch.residue_not_one_one_of_check h,
+            ``OneOneSearch.residue_not_one_one_of_check⟩
+        let obj := (answer (some found)).setObjVal! "witness" (toJson [w.d, w.x, w.y, w.z])
+        obj.setObjVal! "labels" (toJson w.labels)
+      else Json.null
   | some w =>
     if h : OneOneSearch.checkPower a b k w = true then
       let found : Answer (HasExactCounts a b k 1 1) :=

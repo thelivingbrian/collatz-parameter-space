@@ -92,12 +92,12 @@ def grid():
         remaining.add(triple)
         if any(int(pair.get(key) or 0) > 1 for key in ("cMin", "eMin")):
             bounds.add(triple)
-        if power_witness(*triple):
+        if cell["oneOne"]["kind"] == "power":
             powers.add(triple)
     survivors = remaining - bounds - powers
     print("After existing written filters", len(remaining))
     print("Excluded by atlas lower bounds", len(bounds))
-    print("Power exclusions", sorted(powers), "overlap", sorted(powers & bounds))
+    print("Modular exclusions", sorted(powers), "overlap", sorted(powers & bounds))
     print("Unresolved", len(survivors), "reduced triples", len({reduced(*p) for p in survivors}))
 
 
