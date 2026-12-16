@@ -166,10 +166,10 @@ table{border-spacing:2px;min-width:302px}th:first-child{width:21px}
 <button id="target-next" aria-label="Next matching triple">→</button>
 </div>
 <div class="row muted"><span id="target-position" role="status"></span>
-<button type="button" class="text-action" id="target-example">Inspect (6,4,4)</button></div>
+<button type="button" class="text-action" id="target-example"></button></div>
 <details><summary>How the search narrows the grid</summary>
 <p id="target-breakdown"></p>
-<p>In a separate sweep of 999,900 triples with parameters up to 100, Python found 93,465 modular exclusions after the earlier filters. <a id="target-notes">Read the findings</a></p>
+<p><span id="target-sweep"></span> <a id="target-notes">Read the findings</a></p>
 </details>
 </div>
 <div class="map">
@@ -262,7 +262,7 @@ if(!raw.startsWith("{")){
   byId("map-title").textContent="Run python3 docs/build_atlas.py and open _site/index.html.";
   throw new Error("Atlas data has not been built");
 }
-const {cells,links,revision}=JSON.parse(raw);
+const {cells,links,revision,sweep}=JSON.parse(raw);
 const A=Math.max(...cells.map(x=>x.a)), B=Math.max(...cells.map(x=>x.b)), K=Math.max(...cells.map(x=>x.k));
 const countStates = {
   verified:["✓","Lean verified"],partial:["?","Partial (Lean)"],documented:["✓","Written proof"],
@@ -295,7 +295,7 @@ function matchesTarget(cell,filter){
   const state=targetState(cell);
   if(filter==="all")return true;
   if(filter==="open")return cell.oneOne.kind==="open";
-  // One modular exclusion also has a cycle bound among the 126 cells.
+  // A cell can have both a modular proof and a cycle bound.
   if(filter==="bound")return state==="bound" || (state==="power" && Number(cell.counts?.cMin)>1);
   if(filter==="ruledOut")return !["candidate","scaled","match"].includes(state);
   return state===filter;
@@ -372,8 +372,15 @@ function parseLog(raw){
   });
   return {id:data.runId,claim:data.claim,records:result,count:data.records.length};
 }
+const grouped=n=>n.toLocaleString("en-US");
+function modularProof({proof}){
+  const [d,r,x]=proof.witness;
+  return ["The value of n"+(r===2?"²":r===3?"³":"^"+r)+" modulo "+d+" stays constant. Starts "+
+    d+", 1 and "+x+" have values 0, 1 and "+(x**r%d)+", so their orbits cannot meet. ",
+    sourceLink(proof.source,"Modular proof")];
+}
 function showTarget(cell){
-  const {a,b,k,oneOne,counts}=cell, state=targetState(cell), box=byId("target-note");
+  const {a,b,k,oneOne,counts,study}=cell, state=targetState(cell), box=byId("target-note");
   const badge=node("span"), line=node("p");
   badge.className="badge "+state;
   box.replaceChildren(badge,line);
@@ -398,17 +405,21 @@ function showTarget(cell){
         nav.append(sourceLink("offset_scale_iff","Offset scaling"));
       box.append(nav);
     }
-    if(a===6 && b===4 && k===4){
-      line.replaceChildren("All starts through 78 reach 1 or 274 within 549 steps. Start 15 reaches 274 in 14 steps. ",
-        sourceLink("six_four_four_prefix","Lean proof"));
-      const more=node("p","If 15 escapes, it remains to show that starts from 79 onward in 13 residue classes modulo 48 meet smaller starts. ");
-      more.append(sourceLink("six_four_four_iff","Conditional theorem"));
-      const runs=node("p","In 100,000 steps each, the orbits from 15 and 79 neither met nor reached the cycle. Escape is unproved. ");
+    if(study){
+      const {cycleStart,limit,steps,tail,hitStep,hitValue,modulus,residues,run}=study;
+      line.replaceChildren("All starts through "+limit+" reach "+cycleStart+" or "+hitValue+" within "+steps+
+        " steps. Start "+tail+" reaches "+hitValue+" in "+hitStep+" steps. ",
+        sourceLink(study.coverageSource,"Lean proof"));
+      const more=node("p","If "+tail+" escapes, it remains to show that starts from "+(limit+1)+" onward in "+
+        residues.length+" residue classes modulo "+modulus+" meet smaller starts. ");
+      more.append(sourceLink(study.reductionSource,"Conditional theorem"));
+      const runs=node("p","In "+grouped(run.steps)+" steps each, the orbits from "+run.starts.join(" and ")+
+        " neither met nor reached the cycle. Escape is unproved. ");
       runs.append(noteLink("one-one-search.md#why-the-start-79-matters","Search notes"));
       const nav=node("div");
       nav.className="toolbar";
       nav.append(node("span","Plot start"));
-      for(const n of [1,15,79]){
+      for(const n of [cycleStart,...run.starts]){
         const button=node("button",n);
         button.onclick=()=>{byId("start").value=n;drawOrbit();};
         nav.append(button);
@@ -416,11 +427,8 @@ function showTarget(cell){
       box.append(more,runs,nav);
     }
   }else if(state==="power"){
-    const [d,r,x]=oneOne.witness;
     badge.textContent="(1,1) ruled out · Lean verified";
-    line.append("The value of n"+(r===2?"²":r===3?"³":"^"+r)+" modulo "+d+" stays constant. Starts "+
-      d+", 1 and "+x+" have values 0, 1 and "+(x**r%d)+", so their orbits cannot meet. ",
-      sourceLink(oneOne.source,"Modular proof"));
+    line.append(...modularProof(oneOne));
     if(Number(counts?.cMin)>1)line.append(". Lean also verifies at least "+counts.cMin+" cycles.");
   }else if(state==="bound"){
     badge.textContent="(1,1) ruled out · Cycle bound";
@@ -594,11 +602,14 @@ for(const [state,[mark,label]] of Object.entries(targetStates)){
 }
 byId("target-total").textContent=totals.open+" open · "+groups.size+" groups";
 const overlap=cells.filter(cell=>matchesTarget(cell,"power") && matchesTarget(cell,"bound")).length;
-byId("target-breakdown").textContent="Of "+totals.all.toLocaleString("en-US")+" cells, "+
-  (totals.open+totals.bound+totals.power-overlap)+" remain after the count and written filters. "+
-  "Cycle bounds rule out "+totals.bound+" and modular proofs rule out "+totals.power+
-  ", with "+overlap+" in both sets. The "+totals.open+" remaining cells form "+groups.size+
+const leanTotal=totals.bound+totals.power-overlap;
+byId("target-breakdown").textContent="Of "+grouped(totals.all)+" cells, "+
+  (totals.open+totals.written+leanTotal)+" remain after the orbit counts. Lean rules out "+leanTotal+
+  ": "+totals.power+" by modular proofs and "+totals.bound+" by cycle bounds, with "+overlap+
+  " in both sets. Written arguments alone rule out "+totals.written+" more. The "+totals.open+" remaining cells form "+groups.size+
   " groups under scaling. Each group shares the same finite count statements.";
+byId("target-sweep").textContent="In a separate sweep of "+grouped(sweep.triples)+" triples with parameters up to "+
+  sweep.limit+", Python found "+grouped(sweep.excluded)+" modular exclusions that the written filters miss.";
 byId("target-notes").href=repoBase+revision+"/docs/one-one-search.md";
 let matches=[], activeFilter;
 function syncTarget(){
@@ -633,9 +644,11 @@ targetFilter.onchange=applyTargetFilter;
 targetResult.onchange=()=>visitTarget(matches[targetResult.selectedIndex-1]);
 byId("target-prev").onclick=()=>visitTarget(matches[targetResult.selectedIndex<=1?matches.length-1:targetResult.selectedIndex-2]);
 byId("target-next").onclick=()=>visitTarget(matches[targetResult.selectedIndex%matches.length]);
+const example=cells.find(cell=>cell.study);
+byId("target-example").textContent="Inspect ("+[example.a,example.b,example.k].join(",")+")";
 byId("target-example").onclick=()=>{
   targetFilter.value="open";
-  visitTarget(registry.get(key(6,4,4)));
+  visitTarget(example);
   revealPlot();
 };
 const claimSelect=byId("claim");

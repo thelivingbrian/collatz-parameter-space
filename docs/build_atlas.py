@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from one_one_search import atlas_finding
+from one_one_search import atlas_finding, long_run, modular_sweep
 
 root = Path(__file__).resolve().parents[1]
 os.chdir(root)
@@ -15,6 +15,14 @@ data = json.loads(subprocess.check_output(
 ))
 for cell in data:
     cell["oneOne"] = atlas_finding(cell)
+    # Lean supplies the proved numbers in a case study. Add a finite run of its
+    # escape candidate and the first start beyond the proved range.
+    if study := cell["study"]:
+        run = long_run(cell["a"], cell["b"], cell["k"],
+                       (study["tail"], study["limit"] + 1), study["cycleStart"])
+        if not (run["disjoint"] and run["avoidCycle"]):
+            raise ValueError("The case study runs met. Update the text in docs/atlas.html.")
+        study["run"] = run
 
 # Resolve source links against the same revision as the deployed data.
 revision = os.environ.get("GITHUB_SHA", "main")
@@ -27,9 +35,13 @@ for path in Path("CollatzParameterSpace").glob("*.lean"):
 sources = {entry[field] for row in data for entry in row.values()
            if isinstance(entry, dict)
            for field in ("source", "boundSource") if field in entry}
-# The detail panel also links to the reductions and the finite (6,4,4) result.
-sources.update({"offset_scale_iff", "forced_scale_iff", "six_four_four_prefix", "six_four_four_iff"})
-catalog = {"cells": data, "links": {s: lines[s] for s in sorted(sources)}, "revision": revision}
+# The detail panel also links to the scaling theorems, the modular rule and case studies.
+sources.update({"offset_scale_iff", "forced_scale_iff"})
+sources.update(row["oneOne"]["proof"]["source"] for row in data if "proof" in row["oneOne"])
+sources.update(row["study"][field] for row in data if row["study"]
+               for field in ("coverageSource", "reductionSource"))
+catalog = {"cells": data, "links": {s: lines[s] for s in sorted(sources)}, "revision": revision,
+           "sweep": modular_sweep()}
 payload = json.dumps(catalog, ensure_ascii=False, separators=(",", ":")).replace("<", r"\u003c")
 template = Path("docs/atlas.html").read_text(encoding="utf-8")
 marker = "<!-- ATLAS_DATA -->"

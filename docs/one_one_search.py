@@ -43,18 +43,26 @@ def reduced(a, b, k):
 def atlas_finding(cell):
     """Explain the (1,1) search decision without assigning any orbit counts.
 
-    The Lean export supplies direct exclusions. Python supplies the witness
-    for display, applies the written filters and groups the remaining cells.
+    Lean evidence comes first: the modular rule with its witness, then a cycle
+    bound. Python applies the written filters only where Lean excludes nothing,
+    and groups the cells that remain.
     Finite orbit screens and conjectured counts play no part in this decision.
     """
     triple = cell["a"], cell["b"], cell["k"]
     pair = cell["counts"] or {}
     if pair.get("status") not in ("verified", "documented", "partial"):
         pair = {}
+    proof = cell["oneOne"]
     if pair.get("c") == pair.get("e") == "1":
+        if proof:
+            raise ValueError(f"Contradictory (1,1) evidence for {triple}")
         return {"kind": "match"}
     if any(pair.get(key) not in (None, "1") for key in ("c", "e")):
         return {"kind": "count"}
+    if proof:
+        return {"kind": "power", "proof": proof}
+    if any(int(pair.get(key) or 0) > 1 for key in ("cMin", "eMin")):
+        return {"kind": "bound"}
     reason = classify(*triple)
     if reason != "unresolved":
         result = {"kind": "written", "reason": reason}
@@ -62,15 +70,6 @@ def atlas_finding(cell):
             a, b, k = triple
             result["divisor"] = coprime_part(b, a * k)
         return result
-
-    answer = cell["oneOne"]
-    if answer is not None:
-        witness = power_witness(*triple)
-        if answer["yes"] or answer["source"] != "grid_exclusions" or not witness:
-            raise ValueError(f"Unexpected (1,1) evidence for {triple}")
-        return {"kind": "power", "source": answer["source"], "witness": witness}
-    if any(int(pair.get(key) or 0) > 1 for key in ("cMin", "eMin")):
-        return {"kind": "bound"}
     return {"kind": "open", "representative": reduced(*triple)}
 
 
@@ -78,7 +77,7 @@ def grid():
     html = Path(__file__).resolve().parents[1] / "_site/index.html"
     data = html.read_text(encoding="utf-8").split('id="registry">', 1)[1]
     cells = json.loads(data.split("</script>", 1)[0])["cells"]
-    remaining, bounds, powers = set(), set(), set()
+    remaining, bounds, powers, written = set(), set(), set(), set()
     for cell in cells:
         triple = cell["a"], cell["b"], cell["k"]
         pair = cell["counts"] or {}
@@ -86,17 +85,21 @@ def grid():
             pair = {}
         if any(pair.get(key) not in (None, "1") for key in ("c", "e")):
             continue
-        if classify(*triple) != "unresolved":
-            continue
         remaining.add(triple)
         if any(int(pair.get(key) or 0) > 1 for key in ("cMin", "eMin")):
             bounds.add(triple)
-        if power_witness(*triple):
+        if cell["oneOne"]["kind"] == "power":
             powers.add(triple)
-    survivors = remaining - bounds - powers
-    print("After existing written filters", len(remaining))
-    print("Excluded by atlas lower bounds", len(bounds))
-    print("Power exclusions", sorted(powers), "overlap", sorted(powers & bounds))
+        if classify(*triple) != "unresolved":
+            written.add(triple)
+        elif bool(power_witness(*triple)) != (triple in powers):
+            # The wider sweep relies on this criterion.
+            raise ValueError(f"Python and Lean disagree on the modular rule at {triple}")
+    survivors = remaining - bounds - powers - written
+    print("After orbit counts", len(remaining))
+    print("Excluded by Lean cycle bounds", len(bounds))
+    print("Excluded by the Lean modular rule", sorted(powers), "overlap", sorted(powers & bounds))
+    print("Excluded only by written filters", sorted(written - bounds - powers))
     print("Unresolved", len(survivors), "reduced triples", len({reduced(*p) for p in survivors}))
 
 
@@ -134,30 +137,49 @@ def screen(a, b, k, starts=78, bits=512, fuel=1_000_000):
     return "cycle only" if cycle else "cutoff only"
 
 
+def triples(limit):
+    """All valid parameters with a, b and k at most the limit."""
+    for k in range(2, limit + 1):
+        for a in range(1, limit + 1):
+            for b in range(limit + 1):
+                yield a, b, k
+
+
+def arithmetic_filter(a, b, k):
+    """Name the first arithmetic test that excludes (1,1), or return None."""
+    if a == 1 or b == 0:
+        return "additive or zero offset"
+    if classify(a, b, k) != "unresolved":
+        return "single-tail.md"
+    if power_witness(a, b, k):
+        return "power invariant"
+    return None
+
+
+def modular_sweep(limit=100):
+    """Count what the modular rule adds over a wider box. No orbits are run."""
+    counts = Counter(arithmetic_filter(*triple) for triple in triples(limit))
+    return {"limit": limit, "triples": sum(counts.values()), "excluded": counts["power invariant"]}
+
+
 def box(limit):
     counts = Counter()
     matches = []
     extend = []
-    for k in range(2, limit + 1):
-        for a in range(1, limit + 1):
-            for b in range(limit + 1):
-                if a == 1 or b == 0:
-                    counts["additive or zero offset"] += 1
-                elif classify(a, b, k) != "unresolved":
-                    counts["single-tail.md"] += 1
-                elif power_witness(a, b, k):
-                    counts["power invariant"] += 1
-                elif section(a, b, k).kind() != "undecided":
-                    counts["additive.md"] += 1
-                else:
-                    result = screen(a, b, k)
-                    counts[result] += 1
-                    if result == "one cycle and one cutoff":
-                        matches.append((a, b, k))
-                    elif result == "step limit":
-                        print("Step limit", (a, b, k))
-                    if result not in ("two cycles found", "two paths reached height limit"):
-                        extend.append((a, b, k))
+    for a, b, k in triples(limit):
+        if reason := arithmetic_filter(a, b, k):
+            counts[reason] += 1
+        elif section(a, b, k).kind() != "undecided":
+            counts["additive.md"] += 1
+        else:
+            result = screen(a, b, k)
+            counts[result] += 1
+            if result == "one cycle and one cutoff":
+                matches.append((a, b, k))
+            elif result == "step limit":
+                print("Step limit", (a, b, k))
+            if result not in ("two cycles found", "two paths reached height limit"):
+                extend.append((a, b, k))
     print("Triples screened", sum(counts.values()), dict(counts))
     print("One observed cycle and one cutoff through start 78", matches)
     print("Reduced triples", sorted({reduced(*p) for p in matches}))
@@ -167,28 +189,45 @@ def box(limit):
     print("Extending the remaining cases to start 1000", dict(extended))
 
 
-def candidate():
-    def step(n):
-        return n // 4 if n % 4 == 0 else 6 * n + 4
+def next_value(a, b, k, n):
+    return n // k if n % k == 0 else a * n + b
 
-    def values(n, steps):
+
+def values(a, b, k, n, steps):
+    yield n
+    for _ in range(steps):
+        n = next_value(a, b, k, n)
         yield n
-        for _ in range(steps):
-            n = step(n)
-            yield n
 
-    cycle = list(values(1, 5))
-    print("Cycle at (6,4,4)", cycle)
-    print("Step 14 from 15", list(values(15, 14))[-1])
+
+def long_run(a, b, k, starts, cycle_start, steps=100_000):
+    """Follow two starts and report what was seen. This never certifies escape.
+
+    The cycle start must be periodic, or finding its cycle will not finish.
+    """
+    left, right = (set(values(a, b, k, n, steps)) for n in starts)
+    cycle = {cycle_start}
+    x = next_value(a, b, k, cycle_start)
+    while x != cycle_start:
+        cycle.add(x)
+        x = next_value(a, b, k, x)
+    return {"starts": list(starts), "steps": steps,
+            "distinct": [len(left), len(right)],
+            "disjoint": left.isdisjoint(right),
+            "avoidCycle": cycle.isdisjoint(left | right)}
+
+
+def candidate():
+    print("Cycle at (6,4,4)", list(values(6, 4, 4, 1, 5)))
+    print("Step 14 from 15", list(values(6, 4, 4, 15, 14))[-1])
     hits = Counter()
     for n in range(1, 79):
-        hits[next((x for x in values(n, 549) if x in (1, 274)), None)] += 1
+        hits[next((x for x in values(6, 4, 4, n, 549) if x in (1, 274)), None)] += 1
     print("First hit within 549 steps from starts 1 to 78", dict(hits))
-    steps = 100_000
-    left, right = (set(values(n, steps)) for n in (15, 79))
-    print("Distinct states from 15 and 79 including step zero", len(left), len(right))
-    print("Disjoint prefixes", left.isdisjoint(right))
-    print("Both prefixes avoid the cycle", left.isdisjoint(cycle) and right.isdisjoint(cycle))
+    run = long_run(6, 4, 4, (15, 79), 1)
+    print("Distinct states from 15 and 79 including step zero", *run["distinct"])
+    print("Disjoint prefixes", run["disjoint"])
+    print("Both prefixes avoid the cycle", run["avoidCycle"])
 
 
 if __name__ == "__main__":
