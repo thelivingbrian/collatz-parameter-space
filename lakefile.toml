@@ -1,7 +1,0 @@
-name = "collatz_parameter_space"
-version = "0.1.0"
-defaultTargets = ["CollatzParameterSpace"]
-moreLeanArgs = ["-DwarningAsError=true"]
-
-[[lean_lib]]
-name = "CollatzParameterSpace"
