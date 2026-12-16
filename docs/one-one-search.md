@@ -45,11 +45,16 @@ values on positive starts require at least three orbits that never meet.
 For example, at `(9,7,2)` the starts 7, 1, and 3 have cubes congruent to
 0, 1, and 6 modulo 7. Two representatives cannot cover all three.
 
+The rule applies to any triple. `findPower` proposes `d`, `r` and the third
+start, and `power_not_one_one_of_check` turns a witness that passes
+`checkPower` into a proof. The atlas tries it at every cell. Finding no
+witness gives no conclusion.
+
 | Step in the 1,089-cell atlas | Remaining |
 | --- | ---: |
 | After the existing [single-tail filters](single-tail.md) | 126 |
 | Exclude 24 cells with a verified lower bound of at least two cycles | 102 |
-| Apply `grid_exclusions` to eight cells, one already excluded by a cycle bound | 95 |
+| Exclude eight cells with the modular rule, one already excluded by a cycle bound | 95 |
 | Group equivalent triples using the two scaling theorems | 49 |
 
 The last step groups cases without deciding them. `forced_scale_iff`
@@ -62,7 +67,9 @@ Lean results, and a Python tally.
 In the [atlas](https://thelivingbrian.github.io/collatz-parameter-space/),
 choose **Explore (1,1)**. **Cycle bounds** and **Modular exclusions**
 apply to the 126 cells left by the earlier filters. The cell `(11,7,2)`
-appears in both lists. **One per group** shows the 49 representatives.
+appears in both lists. The rule also proves seven cells that the written
+filters exclude first. They keep the written reason and link to the Lean
+proof as well. **One per group** shows the 49 representatives.
 Select a representative to visit its scaled cases. The orbit count
 search continues to use the original count evidence.
 
@@ -77,8 +84,8 @@ two paths reaching the height limit separately.
 
 In this wider sweep, the modular test excluded 93,465 triples after the
 zero-offset, multiplier-one and single-tail filters. This is a Python
-tally using the modular criterion. Lean checks the eight atlas cases
-individually in `grid_exclusions`.
+tally using the modular criterion. Lean checks the rule's witnesses only
+for atlas cells. The atlas build recomputes this tally.
 
 Six triples showed one cycle and one path reaching the height limit.
 `equivalent_cases` proves they all pose the same exact-count question.

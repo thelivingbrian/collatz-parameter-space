@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 import {Script, runInNewContext} from "node:vm";
 
 const html = readFileSync("_site/index.html", "utf8");
-const {cells, links} = JSON.parse(html.split('id="registry">')[1].split("</script>")[0]);
+const {cells, links, sweep} = JSON.parse(html.split('id="registry">')[1].split("</script>")[0]);
 const script = html.split("<script>")[1].split("</script>")[0];
 new Script(script); // syntax-check all inline JavaScript
 
@@ -95,11 +95,53 @@ assert.equal(rows.get("6,4,4").cycle.source,"six_four_four_cycle");
 assert.equal(rows.get("6,4,4").odd.yes,false);
 assert.equal(rows.get("6,4,4").escape,null);
 assert.equal(rows.get("6,4,4").periodic,null);
-for(const name of ["grid_exclusions","six_four_four_prefix","six_four_four_iff",
+for(const name of ["power_not_one_one_of_check","six_four_four_prefix","six_four_four_iff",
                   "forced_scale_iff","offset_scale_iff"]){
   assert.match(links[name],/\/CollatzParameterSpace\/OneOneSearch\.lean#L\d+$/);
 }
+// The page text uses these exported values. Recompute them without Lean or Python.
+assert.deepEqual(cells.filter(row=>row.study).map(idOf),["6,4,4"]);
+{
+  const {a,b,k,study}=rows.get("6,4,4");
+  const {cycleStart,limit,steps,tail,hitStep,hitValue,modulus,residues,run}=study;
+  const [A,B,K]=[a,b,k].map(BigInt);
+  const next=n=>n%K===0n ? n/K : A*n+B;
+  let x=BigInt(tail);
+  for(let i=0;i<hitStep;i++)x=next(x);
+  assert.equal(x,BigInt(hitValue));
+  let longest=0;
+  for(let n=1;n<=limit;n++){
+    let y=BigInt(n), t=0;
+    while(y!==BigInt(cycleStart) && y!==BigInt(hitValue) && t<=steps){y=next(y);t++;}
+    longest=Math.max(longest,t);
+  }
+  assert.equal(longest,steps); // The proved step bound is attained.
+  assert.equal(modulus,48);
+  assert.deepEqual(residues,[3,7,13,15,19,21,23,31,35,37,39,45,47]);
+  assert.deepEqual(run.starts,[tail,limit+1]);
+  assert.ok(run.disjoint && run.avoidCycle);
+  assert.ok(links[study.coverageSource] && links[study.reductionSource]);
+}
+assert.deepEqual(sweep,{limit:100,triples:999900,excluded:93465});
+// Computed values must not return to the template as typed text.
+const template=readFileSync("docs/atlas.html","utf8");
+for(const text of ["999,900","93,465","100,000","549","274","(6,4,4)"])assert.ok(!template.includes(text),text);
+
 const gcd=(a,b)=>b===0?a:gcd(b,a%b);
+function checkWitness({a,b,k},{yes,source,witness:[d,r,x]}){
+  const id=[a,b,k].join();
+  assert.equal(yes,false);
+  assert.equal(source,"power_not_one_one_of_check");
+  assert.ok(d>1 && r>0,id);
+  assert.equal(b%d,0,id);
+  assert.equal(a**r%d,1,id);
+  assert.equal(k**r%d,1,id);
+  assert.ok(x>0 && x**r%d>1,id);
+}
+// The rule also proves some cells that the written filters reach first.
+assert.deepEqual(matching("written").filter(row=>row.oneOne.proof).map(idOf).sort(),[
+  "11,6,5","11,8,5","4,10,6","7,10,3","7,10,9","7,8,3","7,8,9"
+]);
 for(const row of cells){
   const {a,b,k,counts,oneOne}=row;
   const id=idOf(row);
@@ -115,17 +157,12 @@ for(const row of cells){
       assert.equal(gcd(d,a*k),1,id);
       assert.ok(new Set(Array.from({length:d},(_,i)=>gcd(i+1,d))).size>=3,id);
     }
-    assert.equal(oneOne.source,undefined);
+    if(oneOne.proof)checkWitness(row,oneOne.proof);
     continue;
   }
   assert.equal(matchesTarget(row,"bound"),Number(pair?.cMin)>1,id);
   if(oneOne.kind==="power"){
-    assert.equal(oneOne.source,"grid_exclusions");
-    const [d,r,x]=oneOne.witness;
-    assert.equal(b%d,0,id);
-    assert.equal(a**r%d,1,id);
-    assert.equal(k**r%d,1,id);
-    assert.ok(x>0 && x**r%d>1,id);
+    checkWitness(row,oneOne.proof);
     continue;
   }
   if(oneOne.kind==="bound")continue;

@@ -259,13 +259,57 @@ def answer {p : Prop} (item : Option (Answer p)) : Json :=
   | some h => Json.mkObj [("yes", toJson h.yes), ("source", toJson h.source.getString!)]
 
 -- Excluding one proposed pair need not determine either coordinate.
--- Keep this evidence separate even when the cell already has a cycle bound.
-def oneOneAnswer : (a b k : Nat) → Option (Answer (HasExactCounts a b k 1 1))
-  | 9, 7, 2 | 11, 7, 2 | 9, 5, 4 | 9, 7, 4 | 9, 7, 8 | 4, 5, 9 | 4, 7, 9 | 4, 10, 9 =>
-    some ⟨false, by
-      obtain ⟨h₁, h₂, h₃, h₄, h₅, h₆, h₇, h₈⟩ := OneOneSearch.grid_exclusions
-      assumption, ``OneOneSearch.grid_exclusions⟩
+-- Try the modular rule at every cell and keep its evidence separate from the counts.
+def oneOneAnswer (a b k : Nat) : Json :=
+  match OneOneSearch.findPower a b k with
+  | none => Json.null
+  | some w =>
+    if h : OneOneSearch.checkPower a b k w = true then
+      let found : Answer (HasExactCounts a b k 1 1) :=
+        ⟨false, OneOneSearch.power_not_one_one_of_check h, ``OneOneSearch.power_not_one_one_of_check⟩
+      (answer (some found)).setObjVal! "witness" (toJson [w.d, w.r, w.x])
+    else Json.null
+
+-- A partial result toward (1,1). The proofs tie every number the page shows to a
+-- theorem, so a stale limit, step count or residue condition fails the build.
+structure CaseStudy (a b k : Nat) where
+  cycleStart : Nat
+  limit : Nat
+  steps : Nat
+  tail : Nat
+  hitStep : Nat
+  modulus : Nat
+  remaining : Nat → Bool
+  coverage : ∀ n, 0 < n → n ≤ limit → ∃ s, s ≤ steps ∧
+    (orbit a b k n s = cycleStart ∨ orbit a b k n s = orbit a b k tail hitStep)
+  reduction : Escapes a b k tail → (HasExactCounts a b k 1 1 ↔
+    ∀ n, limit < n → remaining (n % modulus) = true → ∃ m, 0 < m ∧ m < n ∧ Meets a b k n m)
+  coverageSource : Name
+  reductionSource : Name
+
+def caseStudy : (a b k : Nat) → Option (CaseStudy a b k)
+  | 6, 4, 4 => some {
+      cycleStart := 1, limit := 78, steps := 549, tail := 15, hitStep := 14, modulus := 48
+      remaining := fun r => decide (r % 2 = 1 ∧ r % 8 ≠ 1 ∧ r % 16 ≠ 11 ∧ r % 24 ≠ 5)
+      coverage := fun _ => OneOneSearch.six_four_four_prefix
+      reduction := fun escape => (OneOneSearch.six_four_four_iff escape).trans (by
+        constructor
+        · intro h n hn hr
+          have hr := of_decide_eq_true hr
+          exact h n hn (by omega) (by omega) (by omega) (by omega)
+        · intro h n hn h2 h8 h16 h24
+          exact h n hn (decide_eq_true (by omega)))
+      coverageSource := ``OneOneSearch.six_four_four_prefix
+      reductionSource := ``OneOneSearch.six_four_four_iff }
   | _, _, _ => none
+
+def studyJson (s : CaseStudy a b k) : Json :=
+  Json.mkObj [("cycleStart", toJson s.cycleStart), ("limit", toJson s.limit),
+    ("steps", toJson s.steps), ("tail", toJson s.tail), ("hitStep", toJson s.hitStep),
+    ("hitValue", toJson (orbit a b k s.tail s.hitStep)), ("modulus", toJson s.modulus),
+    ("residues", toJson ((List.range s.modulus).filter s.remaining)),
+    ("coverageSource", toJson s.coverageSource.getString!),
+    ("reductionSource", toJson s.reductionSource.getString!)]
 
 def cell (a b k : Nat) : Json :=
   let r := checked a b k
@@ -298,7 +342,8 @@ def cell (a b k : Nat) : Json :=
       else counts
     | none => counts
   Json.mkObj [("a", toJson a), ("b", toJson b), ("k", toJson k), ("counts", counts),
-    ("oneOne", answer (oneOneAnswer a b k)),
+    ("oneOne", oneOneAnswer a b k),
+    ("study", ((caseStudy a b k).map studyJson).getD Json.null),
     ("cycle", answer r.cycle), ("escape", answer r.escape),
     ("periodic", answer r.periodic), ("odd", answer r.odd)]
 

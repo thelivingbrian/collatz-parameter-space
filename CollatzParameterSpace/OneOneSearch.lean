@@ -11,6 +11,7 @@ Nothing here registers an exact pair in the atlas.
 If d divides b and a^r and k^r are 1 modulo d, then n^r mod d is
 constant along every orbit. Three different values on positive starts
 rule out coverage by any two orbits, even at unequal meeting times.
+`findPower` proposes such values at any triple and `checkPower` certifies them.
 
 `offset_scale_iff` and `forced_scale_iff` explain the duplicate triples
 in the search. For (6,4,4), `six_four_four_prefix` proves finite coverage.
@@ -76,21 +77,37 @@ theorem power_not_one_one {x : Nat} (hd : 1 < d) (hr : 0 < r) (hx : 0 < x)
   rw [Nat.one_pow, Nat.mod_eq_of_lt hd] at h1
   omega
 
--- The nonzero cubes modulo 7 are 1 and 6. The nonzero squares modulo 5
--- are 1 and 4. Each row below also has the invariant value 0.
-theorem grid_exclusions :
-    (¬ HasExactCounts 9 7 2 1 1) ∧
-    (¬ HasExactCounts 11 7 2 1 1) ∧
-    (¬ HasExactCounts 9 5 4 1 1) ∧
-    (¬ HasExactCounts 9 7 4 1 1) ∧
-    (¬ HasExactCounts 9 7 8 1 1) ∧
-    (¬ HasExactCounts 4 5 9 1 1) ∧
-    (¬ HasExactCounts 4 7 9 1 1) ∧
-    (¬ HasExactCounts 4 10 9 1 1) := by
-  repeat' apply And.intro
-  all_goals first
-    | apply power_not_one_one (d := 7) (r := 3) (x := 3) <;> decide
-    | apply power_not_one_one (d := 5) (r := 2) (x := 2) <;> decide
+/-- A proposed modulus d, exponent r and third start x for `power_not_one_one`. -/
+structure PowerWitness where
+  d : Nat
+  r : Nat
+  x : Nat
+
+def checkPower (a b k : Nat) (w : PowerWitness) : Bool :=
+  decide (1 < w.d ∧ 0 < w.r ∧ 0 < w.x ∧ b % w.d = 0 ∧
+    a ^ w.r % w.d = 1 ∧ k ^ w.r % w.d = 1 ∧
+    w.x ^ w.r % w.d ≠ 0 ∧ w.x ^ w.r % w.d ≠ 1)
+
+/-- The modular rule. Any witness that passes the check excludes (1,1). -/
+theorem power_not_one_one_of_check {w : PowerWitness} (h : checkPower a b k w = true) :
+    ¬ HasExactCounts a b k 1 1 := by
+  obtain ⟨hd, hr, hx, hb, ha, hk, hx0, hx1⟩ := of_decide_eq_true h
+  exact power_not_one_one hd hr hx ha hb hk hx0 hx1
+
+/-- Search the divisors of b for a witness. Soundness depends only on `checkPower`.
+Finding none gives no conclusion about the triple. -/
+def findPower (a b k : Nat) : Option PowerWitness :=
+  (List.range (b+1)).findSome? fun d =>
+    if d < 2 || b % d != 0 then none else
+    (List.range d).findSome? fun r => (List.range d).findSome? fun x =>
+      if checkPower a b k ⟨d, r, x⟩ then some ⟨d, r, x⟩ else none
+
+-- Two kernel checks. The nonzero cubes modulo 7 are 1 and 6, and the nonzero
+-- squares modulo 5 are 1 and 4. Starts divisible by d have the value 0.
+example : ¬ HasExactCounts 9 7 2 1 1 :=
+  power_not_one_one_of_check (w := ⟨7, 3, 3⟩) (by decide)
+example : ¬ HasExactCounts 9 5 4 1 1 :=
+  power_not_one_one_of_check (w := ⟨5, 2, 2⟩) (by decide)
 
 /-! ## Removing redundant offsets
 
