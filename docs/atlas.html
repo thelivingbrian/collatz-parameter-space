@@ -374,6 +374,12 @@ function parseLog(raw){
 }
 const grouped=n=>n.toLocaleString("en-US");
 function modularProof({proof}){
+  if(proof.source==="residue_not_one_one_of_check"){
+    const [d,x,y,z]=proof.witness;
+    return ["Modulo "+d+", starts "+x+", "+y+", and "+z+
+      " belong to three different residue groups preserved by every step. Their orbits cannot meet. ",
+      sourceLink(proof.source,"Residue proof")];
+  }
   const [d,r,x]=proof.witness;
   return ["The value of n"+(r===2?"²":r===3?"³":"^"+r)+" modulo "+d+" stays constant. Starts "+
     d+", 1 and "+x+" have values 0, 1 and "+(x**r%d)+", so their orbits cannot meet. ",
@@ -609,7 +615,7 @@ byId("target-breakdown").textContent="Of "+grouped(totals.all)+" cells, "+
   " in both sets. Written arguments alone rule out "+totals.written+" more. The "+totals.open+" remaining cells form "+groups.size+
   " groups under scaling. Each group shares the same finite count statements.";
 byId("target-sweep").textContent="In a separate sweep of "+grouped(sweep.triples)+" triples with parameters up to "+
-  sweep.limit+", Python found "+grouped(sweep.excluded)+" modular exclusions that the written filters miss.";
+  sweep.limit+", Python found "+grouped(sweep.excluded)+" power-invariant exclusions that the written filters miss.";
 byId("target-notes").href=repoBase+revision+"/docs/one-one-search.md";
 let matches=[], activeFilter;
 function syncTarget(){

@@ -50,27 +50,40 @@ start, and `power_not_one_one_of_check` turns a witness that passes
 `checkPower` into a proof. The atlas tries it at every cell. Finding no
 witness gives no conclusion.
 
+[ResidueExclusions.lean](../CollatzParameterSpace/ResidueExclusions.lean)
+checks a broader obstruction. Join each residue `r` to `ar+b` and `kr`
+modulo `d`. Each step stays inside one graph component. Division
+traverses the multiplication edge in reverse. Three positive starts in
+different components cannot meet, so two representatives cannot cover
+all starts. At `(9,1,8)`, modulo 7, starts 1, 2, and 6 give such a witness.
+
+The search tries the part of `(k-1)b` coprime to `ak`, with no residue
+search when `b=0`. Lean checks the labels on every edge and the three
+witnesses. No orbit counts are assigned by this test.
+
 | Step in the 1,089-cell atlas | Remaining |
 | --- | ---: |
 | After the known orbit counts | 146 |
 | Exclude 35 cells with a verified lower bound of at least two cycles | 111 |
-| Exclude 15 cells with the modular rule, six already excluded by a cycle bound | 102 |
-| Exclude seven more cells with the written [single-tail filters](single-tail.md) | 95 |
-| Group equivalent triples using the two scaling theorems | 49 |
+| Exclude 15 cells with the power rule, six already excluded by a cycle bound | 102 |
+| Exclude 41 cells with the residue graph, 14 already excluded by a cycle bound | 75 |
+| Group equivalent triples using the two scaling theorems | 34 |
 
 The last step groups cases without deciding them. `forced_scale_iff`
 shows that multiplying both `a` and `b` by `k` inserts a forced division
 after each affine step. `offset_scale_iff` shows that multiplying just
 `b` by a positive divisor of `a` coprime to `k` preserves every finite
-pair of counts. The grid totals combine the existing written filters,
-Lean results, and a Python tally.
+pair of counts. The [written filters](single-tail.md) exclude no further cells.
+Of the 27 residue exclusions beyond the cycle bounds, seven had only a
+written exclusion before this change. The other 20 reduce the open set
+from 95 to 75.
 
 In the [atlas](https://thelivingbrian.github.io/collatz-parameter-space/),
 choose **Explore (1,1)**. A cell excluded by its orbit counts shows that
 reason first. Otherwise Lean evidence takes priority, so **Written
-filters** lists only cells that no Lean result excludes. Six cells appear
+filters** lists only cells that no Lean result excludes. Twenty cells appear
 under both **Cycle bounds** and **Modular exclusions**.
-**One per group** shows the 49 representatives.
+**One per group** shows the 34 representatives.
 Select a representative to visit its scaled cases. The orbit count
 search continues to use the original count evidence.
 
@@ -83,7 +96,7 @@ stopped a path at a repeat, a meeting, a value exceeding 512 bits, or
 one million steps. It stopped a triple early on finding two cycles or
 two paths reaching the height limit separately.
 
-In this wider sweep, the modular test excluded 93,465 triples after the
+In this wider sweep, the original power-invariant test excluded 93,465 triples after the
 zero-offset, multiplier-one and single-tail filters. This is a Python
 tally using the modular criterion. Lean checks the rule's witnesses only
 for atlas cells. The atlas build recomputes this tally.

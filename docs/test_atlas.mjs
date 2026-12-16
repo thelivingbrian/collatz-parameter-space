@@ -79,17 +79,25 @@ assert.equal(matchesCount({c:1,e:null,status:"partial"},"1","0",""),false);
 // browser predicates, including the overlap between the two Lean filters.
 const matching=filter=>cells.filter(cell=>matchesTarget(cell,filter));
 const idOf=({a,b,k})=>[a,b,k].join();
-for(const [filter,n] of Object.entries({all:1089,open:95,candidate:49,scaled:46,
-  power:15,bound:35,written:7,ruledOut:994,match:0})){
+for(const [filter,n] of Object.entries({all:1089,open:75,candidate:34,scaled:41,
+  power:56,bound:35,written:0,ruledOut:1014,match:0})){
   assert.equal(matching(filter).length,n,filter);
 }
-assert.deepEqual(matching("power").map(idOf).sort(),[
+const powers=matching("power").filter(row=>row.oneOne.proof.source==="power_not_one_one_of_check");
+const residues=matching("power").filter(row=>row.oneOne.proof.source==="residue_not_one_one_of_check");
+assert.deepEqual(powers.map(idOf).sort(),[
   "9,7,2","11,7,2","9,5,4","9,7,4","9,7,8","4,5,9","4,7,9","4,10,9",
   "7,8,3","7,10,3","11,6,5","11,8,5","4,10,6","7,8,9","7,10,9"
 ].sort());
-assert.deepEqual(matching("power").filter(row=>matchesTarget(row,"bound")).map(idOf).sort(),[
+assert.deepEqual(powers.filter(row=>matchesTarget(row,"bound")).map(idOf).sort(),[
   "11,7,2","7,8,3","7,10,3","11,6,5","11,8,5","7,8,9"
 ].sort());
+assert.equal(rows.get("9,1,8").oneOne.kind,"power");
+assert.equal(rows.get("9,1,8").oneOne.proof.source,"residue_not_one_one_of_check");
+assert.equal(rows.get("9,1,8").oneOne.proof.witness[0],7);
+assert.match(links.residue_not_one_one_of_check,/\/CollatzParameterSpace\/ResidueExclusions\.lean#L\d+$/);
+assert.equal(residues.length,41);
+assert.equal(residues.filter(row=>matchesTarget(row,"bound")).length,14);
 assert.equal(rows.get("9,5,4").counts,null); // A direct exclusion with no known count.
 assert.equal(rows.get("11,7,2").counts.cMin,"3");
 assert.equal(targetState(rows.get("3,1,2")),"candidate"); // A conjecture cannot exclude a cell.
@@ -131,7 +139,19 @@ const template=readFileSync("docs/atlas.html","utf8");
 for(const text of ["999,900","93,465","100,000","549","274","(6,4,4)"])assert.ok(!template.includes(text),text);
 
 const gcd=(a,b)=>b===0?a:gcd(b,a%b);
-function checkWitness({a,b,k},{yes,source,witness:[d,r,x]}){
+function checkWitness({a,b,k},{yes,source,witness,labels}){
+  const [d,r,x,z]=witness;
+  if(source==="residue_not_one_one_of_check"){
+    assert.equal(yes,false);
+    assert.equal(labels.length,d);
+    assert.ok([r,x,z].every(n=>n>0));
+    assert.equal(new Set([r,x,z].map(n=>labels[n%d])).size,3);
+    for(let j=0;j<d;j++){
+      assert.equal(labels[j],labels[(a*j+b)%d]);
+      assert.equal(labels[j],labels[k*j%d]);
+    }
+    return;
+  }
   const id=[a,b,k].join();
   assert.equal(yes,false);
   assert.equal(source,"power_not_one_one_of_check");
