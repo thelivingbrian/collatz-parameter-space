@@ -52,9 +52,10 @@ witness gives no conclusion.
 
 | Step in the 1,089-cell atlas | Remaining |
 | --- | ---: |
-| After the existing [single-tail filters](single-tail.md) | 126 |
-| Exclude 24 cells with a verified lower bound of at least two cycles | 102 |
-| Exclude eight cells with the modular rule, one already excluded by a cycle bound | 95 |
+| After the known orbit counts | 146 |
+| Exclude 35 cells with a verified lower bound of at least two cycles | 111 |
+| Exclude 15 cells with the modular rule, six already excluded by a cycle bound | 102 |
+| Exclude seven more cells with the written [single-tail filters](single-tail.md) | 95 |
 | Group equivalent triples using the two scaling theorems | 49 |
 
 The last step groups cases without deciding them. `forced_scale_iff`
@@ -65,11 +66,11 @@ pair of counts. The grid totals combine the existing written filters,
 Lean results, and a Python tally.
 
 In the [atlas](https://thelivingbrian.github.io/collatz-parameter-space/),
-choose **Explore (1,1)**. **Cycle bounds** and **Modular exclusions**
-apply to the 126 cells left by the earlier filters. The cell `(11,7,2)`
-appears in both lists. The rule also proves seven cells that the written
-filters exclude first. They keep the written reason and link to the Lean
-proof as well. **One per group** shows the 49 representatives.
+choose **Explore (1,1)**. A cell excluded by its orbit counts shows that
+reason first. Otherwise Lean evidence takes priority, so **Written
+filters** lists only cells that no Lean result excludes. Six cells appear
+under both **Cycle bounds** and **Modular exclusions**.
+**One per group** shows the 49 representatives.
 Select a representative to visit its scaled cases. The orbit count
 search continues to use the original count evidence.
 

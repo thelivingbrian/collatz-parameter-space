@@ -17,7 +17,7 @@ A successful existence proof must identify the cycle and an escaping start and s
 
 The [additive mechanism conjecture](docs/additive.md) asks whether finitely many nonzero escaping tails require a translation after grouping steps. Any (1,1) example must have an escaping orbit whose branch choices are never eventually periodic. The general conjecture remains unresolved. The Atlas also searches for expanding returns involving divisions and checks successful certificates in Lean.
 
-The [search for one cycle and one escaping tail](docs/one-one-search.md) reduces the 126 remaining grid cells to 49 triples to investigate. It explains why the finite observations at (6,4,4) leave the exact counts open.
+The [search for one cycle and one escaping tail](docs/one-one-search.md) narrows the grid to 49 triples to investigate. It explains why the finite observations at (6,4,4) leave the exact counts open.
 
 ## Proof submission status
 
